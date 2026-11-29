@@ -1,8 +1,8 @@
 # Producer return (producer-return-v1)
 
-Generated: 2026-11-29T01:23:47.000Z | GRQ version: 1.2.101 | Window: 28 days | Half-life: 7 days
+Generated: 2026-11-29T01:37:44.000Z | GRQ version: 1.2.101 | Window: 28 days | Half-life: 7 days
 
-Coverage: 717 rows, 2026-11-27T16:56:36.000Z → 2026-11-29T00:27:39.000Z, 1.3 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2
+Coverage: 738 rows, 2026-11-27T16:56:36.000Z → 2026-11-29T00:35:40.000Z, 1.3 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2
 
 Current corpus: dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7
 
@@ -12,13 +12,13 @@ Hand pools: elephant (ATO 1, Backprop 1, Forests 3, IntelligentDesign 1, Lamarck
 
 | Data sha | First row | Last row | Rows | Age (days) | Weight |
 | --- | --- | --- | --- | --- | --- |
-| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-11-28T23:56:58.000Z | 405 | 0.06 | 0.994048 |
+| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-11-29T00:35:40.000Z | 420 | 0.04 | 0.995741 |
 
 ## Pool weights
 
 ### elephant
 
-Derived: too little evidence: 1.0 days of coverage (minimum 7)
+Derived: too little evidence: 1.3 days of coverage (minimum 7)
 
 | Option | Hand | Hand at scale 10 | Derived |
 | --- | --- | --- | --- |
@@ -80,36 +80,36 @@ Derived: too little evidence: 1.3 days of coverage (minimum 7)
 
 ## elephant
 
-Coverage: 51 rows, 2026-11-27T17:45:00.000Z → 2026-11-28T17:52:07.000Z, 1.0 days, hosts: GRQ-25, GRQ-3, Mac-Ultra-M2
+Coverage: 60 rows, 2026-11-27T17:45:00.000Z → 2026-11-29T00:35:40.000Z, 1.3 days, hosts: GRQ-25, GRQ-3, Mac-Ultra-M2
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Backprop | 2 | 0 | 0 | 1.63 | 0 | 0 | 0 | 0 | unset 2 | 2 | 0 |
-| Forests | 9 | 0 | 1 | 7.57 | 2 | 0.00000655101 | 8.65709e-7 | 8.71743e-7 | unset 9 | 2 | 1 |
+| Backprop | 3 | 0 | 0 | 2.44 | 0 | 0 | 0 | 0 | unset 3 | 3 | 0 |
+| Forests | 11 | 0 | 1 | 9.21 | 3 | 0.0000104301 | 0.00000113251 | 0.00000113915 | unset 11 | 2 | 1 |
 | IntelligentDesign | 4 | 0 | 0 | 10.80 | 0 | 0 | 0 | 0 | unset 4 | 4 | 0 |
 | Lamarck | 7 | 0 | 0 | 5.78 | 0 | 0 | 0 | 0 | unset 7 | 2 | 0 |
 | Ockham | 4 | 0 | 0 | 3.29 | 1 | 0.0000045333 | 0.00000137988 | 0.00000137988 | unset 4 | 1 | 0 |
-| discovery | 7 | 0 | 0 | 7.86 | 0 | 0 | 0 | 0 | unset 7 | 7 | 0 |
+| discovery | 8 | 0 | 0 | 8.96 | 0 | 0 | 0 | 0 | unset 8 | 8 | 0 |
 
 Fixed options:
 
 | Option | Runs | Host-hours |
 | --- | --- | --- |
-| ATO | 4 | 1.05 |
-| actualsValidation | 1 | 0.02 |
-| fxDaily | 3 | 0.28 |
+| ATO | 5 | 1.07 |
+| actualsValidation | 2 | 0.03 |
+| fxDaily | 4 | 0.29 |
 | quality | 6 | 18.37 |
-| snapshot | 2 | 0.31 |
-| validation | 2 | 11.97 |
+| snapshot | 3 | 0.51 |
+| validation | 3 | 16.43 |
 
 ## other
 
-Coverage: 132 rows, 2026-11-27T16:56:36.000Z → 2026-11-28T23:33:42.000Z, 1.3 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2
+Coverage: 137 rows, 2026-11-27T16:56:36.000Z → 2026-11-28T23:39:15.000Z, 1.3 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | IntelligentDesign | 3 | 0 | 0 | 3.99 | 0 | 0 | 0 | 0 | unset 3 | 3 | 0 |
-| learn | 16 | 0 | 1 | 22.63 | 0 | 0 | 0 | 0 | unset 16 | 9 | 0 |
+| learn | 21 | 0 | 1 | 30.34 | 1 | 0 | 0 | 0 | unset 21 | 9 | 1 |
 | sampler | 29 | 0 | 0 | 53.69 | 11 | 0 | 0 | 0 | unset 29 | 18 | 11 |
 
 Fixed options:
@@ -124,12 +124,12 @@ Fixed options:
 
 ## rocket
 
-Coverage: 194 rows, 2026-11-27T17:02:08.000Z → 2026-11-28T23:56:58.000Z, 1.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
+Coverage: 201 rows, 2026-11-27T17:02:08.000Z → 2026-11-28T23:56:58.000Z, 1.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| learn | 36 | 0 | 0 | 54.58 | 2 | 0 | 0 | 0 | unset 36 | 22 | 2 |
-| sampler | 132 | 0 | 0 | 169.34 | 49 | 0 | 0 | 0 | unset 132 | 83 | 49 |
+| learn | 39 | 0 | 0 | 59.01 | 2 | 0 | 0 | 0 | unset 39 | 22 | 2 |
+| sampler | 136 | 0 | 0 | 174.33 | 53 | 0 | 0 | 0 | unset 136 | 83 | 53 |
 
 Fixed options:
 
