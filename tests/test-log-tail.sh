@@ -129,15 +129,11 @@ else
     pass_test "no temp files left behind"
 fi
 
-# Test 8: run.sh uses the helper and never copies the whole log
-# The patterns below are literal run.sh source text, not expansions.
-# shellcheck disable=SC2016
-if grep -q 'grq_copy_log_tail "\$LOG_SRC" "\$LOG_DEST_USER"' "$RUN_SH"; then
-    pass_test "run.sh publishes the log through grq_copy_log_tail"
-else
-    fail_test "run.sh does not call grq_copy_log_tail"
-fi
-
+# Test 8: run.sh never copies the whole log
+# The published-tail behaviour of run.sh's publish path (publish_user_log ->
+# grq_publish_host_log -> grq_copy_log_tail) is covered by
+# tests/test-run-log-retention.sh, not by grepping run.sh source text.
+# The pattern below is literal run.sh source text, not an expansion.
 # shellcheck disable=SC2016
 if grep -q 'cp "\$LOG_SRC"' "$RUN_SH"; then
     fail_test "run.sh still copies the whole log"

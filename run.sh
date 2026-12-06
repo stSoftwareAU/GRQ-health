@@ -27,6 +27,12 @@ if [ -f "${BASE_DIR}/helpers/log-tail.sh" ]; then
     . "${BASE_DIR}/helpers/log-tail.sh"
 fi
 
+# Issue #221 — one seven-day retention rule for every published log.
+if [ -f "${BASE_DIR}/helpers/log-retention.sh" ]; then
+    # shellcheck disable=SC1091
+    . "${BASE_DIR}/helpers/log-retention.sh"
+fi
+
 # Configuration
 #
 # Issue #213: a heartbeat writes this host's own document under
@@ -40,7 +46,7 @@ HOST_STATUS_DIR="docs/host-status"
 # `git add docs/` in commit_and_push.
 HEALTH_STATE_DIR="${BASE_DIR}/.health-state"
 HEARTBEAT_THRESHOLD_HOURS=8
-VERSION="1.1.32"
+VERSION="1.1.33"
 
 # Per-user stale threshold (in hours) used by the dashboard to flag hosts when an expected user is missing/stuck.
 # IMPORTANT: The stale threshold must be significantly larger than the heartbeat threshold to avoid false positives.
@@ -1506,6 +1512,27 @@ update_host_manifest() {
     printf '%s\n' "$rendered" > "$manifest_tmp"
     mv "$manifest_tmp" "$manifest"
 }
+
+# Publishes this user's host log tail with a source-time header (Issue #221).
+# The library picks node-<NODE_PID>.log or node.log and never substitutes one
+# for the other, and refuses a source last written more than seven days ago.
+publish_user_log() {
+    if ! declare -F grq_publish_host_log >/dev/null 2>&1; then
+        echo "Warning: helpers/log-retention.sh missing — log not published" >&2
+        return 1
+    fi
+    grq_publish_host_log "${HOME}/logs" "${NODE_PID:-}" "docs/${HOSTNAME}/node-${USER_SLUG}.log" "$CURRENT_TS"
+}
+
+# Removes expired published logs, at most once a day (Issue #221). Runs for
+# every host and task, not only this host's own log.
+run_daily_log_prune() {
+    if ! declare -F grq_run_daily_log_prune >/dev/null 2>&1; then
+        echo "Warning: helpers/log-retention.sh missing — daily log prune skipped" >&2
+        return 1
+    fi
+    grq_run_daily_log_prune "$BASE_DIR" "${HEALTH_STATE_DIR}/log-prune-ts" "$CURRENT_TS" "$NO_GIT"
+}
 # --- END health-document writer ---
 
 # Function to commit and push changes
@@ -1625,35 +1652,18 @@ commit_and_push() {
 
 # Main execution
 main() {
+    # Issue #221: the prune runs on every invocation's daily slot, whether or not
+    # this host's heartbeat is due. It removes every host's and task's expired
+    # logs, so a dormant host or a task that stopped failing is still cleaned up.
+    run_daily_log_prune || echo "Warning: daily log prune did not complete; the next run retries it" >&2
     if should_update; then
         echo "Updating health information..."
         if [ "$NO_GIT" = false ]; then
             git pull --rebase
         fi
         update_json
-        # After updating JSON, copy log if present
-        LOG_SRC="$HOME/logs/node.log"
-
-        if [[ -n "${NODE_PID:-}" ]]; then
-            LOG_SRC="${HOME}/logs/node-${NODE_PID}.log"
-        fi
-        
-        LOG_DEST_DIR="docs/$HOSTNAME"
-        # Issue #63: Only upload the per-user log file (e.g. node-score.log),
-        # not a duplicate node.log. The dashboard links directly to per-user logs.
-        LOG_DEST_USER="${LOG_DEST_DIR}/node-${USER_SLUG}.log"
-        # Issue #211: publish only a bounded tail. Copying the whole log on
-        # every heartbeat put ~865 MB of log history into a 32 MB repository.
-        # Without the helper we publish nothing rather than the whole file.
-        if [ -f "$LOG_SRC" ]; then
-            if declare -F grq_copy_log_tail >/dev/null 2>&1; then
-                mkdir -p "$LOG_DEST_DIR"
-                grq_copy_log_tail "$LOG_SRC" "$LOG_DEST_USER" \
-                    || echo "Warning: could not publish log tail for $LOG_SRC" >&2
-            else
-                echo "Warning: helpers/log-tail.sh missing — log not published" >&2
-            fi
-        fi
+        # Issue #63/#211: only the per-user log tail is published (e.g. node-score.log).
+        publish_user_log || echo "Warning: log not published for ${USER_SLUG} (see above)" >&2
         if [ "$NO_GIT" = false ]; then
             commit_and_push
         fi

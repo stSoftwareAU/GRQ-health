@@ -158,6 +158,8 @@
         </div>
     </div>
 
+    <!-- Issue #221: retention rule for published logs; must load before the inline script -->
+    <script src="./log-retention.js?v=1.1.33"></script>
     <script>
         // Get the log file path from URL parameters
         const urlParams = new URLSearchParams(window.location.search);
@@ -179,22 +181,56 @@
             try {
                 const response = await fetch(filePath);
                 if (!response.ok) {
+                    // Issue #221: a 404 means no log is published at this path (removed or never written)
+                    if (response.status === 404) {
+                        document.getElementById('logContainer').innerHTML = `
+                            <div class="error">
+                                <i class="bi bi-exclamation-triangle"></i>
+                                <h4>No log published</h4>
+                                <p>There is no published log at this path. Logs older than seven days are removed, and a host only publishes a log while its run is recent.</p>
+                                <p>File path: ${escapeHtml(filePath)}</p>
+                            </div>
+                        `;
+                        return;
+                    }
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const logContent = await response.text();
+
+                // Issue #221: retention is judged on the response body itself, so a copy served
+                // from the service-worker cache while offline is refused the same way
+                const assessment = GrqLogRetention.assessLog(filePath, logContent, Math.floor(Date.now() / 1000));
                 
                 // Extract hostname from file path for display
                 const hostname = filePath.split('/')[1] || 'Unknown';
                 
-                // Process log content to highlight errors, warnings, and debug messages
-                const processedContent = processLogContent(logContent);
-                
-                document.getElementById('logContainer').innerHTML = `
+                // Issue #221: show the log's genuine write time, never the time the page was opened
+                const writtenLabel = assessment.ts === null
+                    ? 'write time unknown'
+                    : 'written ' + escapeHtml(formatWriteTime(assessment.ts));
+                const headerHtml = `
                     <div class="log-header">
-                        <div class="log-title"><i class="bi bi-file-text"></i> ${escapeHtml(filePath.split('/').slice(1).join('/'))} <small class="text-muted">• ${new Date().toLocaleString()}</small></div>
+                        <div class="log-title"><i class="bi bi-file-text"></i> ${escapeHtml(filePath.split('/').slice(1).join('/'))} <small class="text-muted">• ${writtenLabel}</small></div>
                     </div>
-                    <div class="log-content">${processedContent}</div>
                 `;
+                
+                if (assessment.expired) {
+                    // Issue #221: an expired log's text is never rendered
+                    document.getElementById('logContainer').innerHTML = `
+                        ${headerHtml}
+                        <div class="error">
+                            <i class="bi bi-clock-history"></i>
+                            <p>This log was written on ${escapeHtml(formatWriteTime(assessment.ts))}, more than seven days ago. Logs older than seven days are no longer shown.</p>
+                        </div>
+                    `;
+                } else {
+                    // Process log content to highlight errors, warnings, and debug messages
+                    const processedContent = processLogContent(assessment.body);
+                    document.getElementById('logContainer').innerHTML = `
+                        ${headerHtml}
+                        <div class="log-content">${processedContent}</div>
+                    `;
+                }
                 
                 // Update page title
                 document.title = `${hostname} Log - GRQ Health Dashboard`;
@@ -215,6 +251,12 @@
             }
         }
         
+        // Issue #221: "<local date> (<ISO 8601 UTC, no milliseconds>)" for an epoch-seconds write time
+        function formatWriteTime(ts) {
+            const date = new Date(ts * 1000);
+            return `${date.toLocaleString()} (${date.toISOString().replace(/\.\d{3}Z$/, 'Z')})`;
+        }
+
         function processLogContent(content) {
             const lines = content.split('\n');
             return lines.map((line, index) => {
