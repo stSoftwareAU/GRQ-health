@@ -63,8 +63,10 @@ GRQ_LOG_PRUNE_INTERVAL_SECS=86400
 
 if ! declare -F grq_copy_log_tail >/dev/null 2>&1; then
     _grq_retention_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    # shellcheck disable=SC1090,SC1091
-    . "$_grq_retention_dir/log-tail.sh"
+    if [ -f "$_grq_retention_dir/log-tail.sh" ]; then
+        # shellcheck disable=SC1090,SC1091
+        . "$_grq_retention_dir/log-tail.sh"
+    fi
 fi
 
 # jq filters used by grq_clear_dead_log_refs. Each candidate filter emits one

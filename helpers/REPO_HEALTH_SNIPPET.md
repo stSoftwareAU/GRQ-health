@@ -117,10 +117,20 @@ the GRQ-health repository and **committed to the public GitHub Pages site**.
 
 ### Log retention
 
-`repos.sh` keeps the **last 5 log files per task**. Older logs are deleted
-automatically when a new failure is recorded. Task names are converted to safe
-directory slugs (alphanumeric, hyphens, underscores) before being used as a
-directory name, so `ScoreClient:luke` becomes `docs/logs/ScoreClient-luke/`.
+Each stored log is named after the source log's own UTC write time, for example
+`docs/logs/Quality/20261204-093015.log`. For stdin (`--log -`), the time is the
+moment `repos.sh` read the log. A log file last written more than seven days
+ago is not published: the failure is still recorded, but without a log link.
+
+Every task log is removed seven days after its write time by the daily prune in
+`run.sh`, whether or not the task fails again. When a log is removed, a
+`last_failure_log` reference to it is cleared, while the other failure fields
+(`last_failure_ts`, `last_failure_exit_code`, `last_failure_message`) stay.
+The 5-files-per-task cap still applies.
+
+Task names are converted to safe directory slugs (alphanumeric, hyphens,
+underscores) before being used as a directory name, so `ScoreClient:luke`
+becomes `docs/logs/ScoreClient-luke/`.
 
 ### Backwards compatibility
 

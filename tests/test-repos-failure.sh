@@ -47,6 +47,8 @@ ENDJSON
 
     # Copy the real repos.sh
     cp "$REPOS_SCRIPT" "$test_dir/helpers/repos.sh"
+    cp "$SCRIPT_DIR/../helpers/log-retention.sh" "$test_dir/helpers/log-retention.sh"
+    cp "$SCRIPT_DIR/../helpers/log-tail.sh" "$test_dir/helpers/log-tail.sh"
     chmod +x "$test_dir/helpers/repos.sh"
 
     echo "$test_dir"
