@@ -1085,7 +1085,7 @@ scan_log_errors() {
     # a healthy run with reporting hiccups.
     reporting_warning_count=0
 
-    if [ -f "$log_file" ]; then
+    if [[ "${NODE_PID:-}" != no-current-run-log && -f "$log_file" ]]; then
         # Issue #61: Filter out [MemoryMonitor] lines — these are operational noise
         # (cache clearing warnings) that should not be flagged as errors.
         local filtered_log
