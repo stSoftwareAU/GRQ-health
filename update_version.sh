@@ -82,6 +82,11 @@ if [ -f "docs/sw.js" ]; then
     sed -i.bak "s/grq-health-v[0-9.]*/grq-health-v$VERSION/g" docs/sw.js
     sed -i.bak "s/grq-health-static-v[0-9.]*/grq-health-static-v$VERSION/g" docs/sw.js
     
+    sed -i.bak "s|log-retention\.js?v=[0-9.]*|log-retention.js?v=$VERSION|g" docs/log-viewer.html
+    rm -f docs/log-viewer.html.bak
+    sed -i.bak "s|log-retention\.js?v=[0-9.]*|log-retention.js?v=$VERSION|g" docs/sw.js
+    sed -i.bak "s|styles\.css?v=[0-9.]*|styles.css?v=$VERSION|g" docs/sw.js
+
     # Update script references in the cache list
     sed -i.bak "s|dashboard\.js?v=[0-9.]*|dashboard.js?v=$VERSION|g" docs/sw.js
     sed -i.bak "s|host-status\.js?v=[0-9.]*|host-status.js?v=$VERSION|g" docs/sw.js

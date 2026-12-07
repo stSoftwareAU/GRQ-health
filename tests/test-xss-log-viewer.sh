@@ -83,7 +83,7 @@ const origSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = function(fn, ms) { origSetTimeout(fn, Math.min(ms || 0, 50)); };
 globalThis.fetch = function() {
     return Promise.resolve({
-        ok: true,
+        ok: true, headers: new Headers(),
         text: function() { return Promise.resolve("Normal log line\nAnother line\n"); }
     });
 };

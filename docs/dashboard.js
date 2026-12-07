@@ -1,5 +1,5 @@
 // Version constant - this will be updated by the git hook
-const VERSION = "1.1.33";
+const VERSION = "1.1.34";
 
 // Set page title with version
 document.title = `GRQ Health Dashboard v${VERSION}`;
@@ -1060,61 +1060,30 @@ function renderFeedCompletion() {
 
 // Offline indicator functionality
 function initializeOfflineIndicator() {
-  // Monitor online/offline status and apply color scheme
+  const cachedUrls = new Set();
   function updateOnlineStatus() {
-    if (!navigator.onLine) {
-      // Apply offline color scheme
-      document.body.classList.add('offline-mode');
-      showOfflineIndicator();
-    } else {
-      // Remove offline color scheme
-      document.body.classList.remove('offline-mode');
-      hideOfflineIndicator();
-    }
+    document.body.classList.toggle('offline-mode', !navigator.onLine);
+    if (cachedUrls.size) showCacheIndicator();
+    else if (!navigator.onLine) showOfflineIndicator();
+    else hideOfflineIndicator();
   }
-  
-  // Listen for online/offline events
   window.addEventListener('online', updateOnlineStatus);
   window.addEventListener('offline', updateOnlineStatus);
-  
-  // Check initial status
   updateOnlineStatus();
-  
-  // Monitor fetch requests for cache indicators
+
   const originalFetch = window.fetch;
-  window.fetch = function(...args) {
-    const url = args[0];
-    // Issue #213: health data now arrives as per-host documents too.
-    const isDataFile = typeof url === 'string' &&
-      (url.includes('index.json') || url.includes('host-status/'));
-    
-    return originalFetch.apply(this, args)
-      .then(response => {
-        // Check if response was served from cache
-        if (response.headers.get('X-Served-From-Cache') === 'true') {
-          if (isDataFile) {
-            showCacheIndicator();
-            console.warn('HEALTH WARNING: Using cached data for', url);
-          }
-        }
-        
-        // Check for validation warnings
-        if (response.headers.get('X-Validation-Warning') === 'CACHED-DATA') {
-          showCacheIndicator();
-          console.error('HEALTH ERROR: Cached data being used for health monitoring!');
-        }
-        
-        return response;
-      })
-      .catch(error => {
-        // If fetch fails for data files, show health error
-        if (isDataFile && !navigator.onLine) {
-          showHealthError('No network connection available. Cannot load health data.');
-          console.error('HEALTH ERROR: Cannot load data for health monitoring:', error);
-        }
-        throw error;
-      });
+  window.fetch = async function(...args) {
+    const response = await originalFetch.apply(this, args);
+    const url = new URL(args[0].url || args[0], document.baseURI);
+    if (url.pathname.endsWith('.json')) {
+      url.searchParams.delete('t');
+      if (response.ok && response.headers.get('X-Served-From-Cache') === 'true') cachedUrls.add(url.href);
+      else if (response.ok) cachedUrls.delete(url.href);
+      updateOnlineStatus();
+    }
+    return response;
   };
+
 }
 
 function showOfflineIndicator() {
@@ -1148,6 +1117,7 @@ function hideOfflineIndicator() {
 }
 
 function showCacheIndicator() {
+  showOfflineIndicator();
   const indicator = document.getElementById('offline-indicator');
   if (indicator) {
     indicator.className = 'alert alert-danger position-fixed';

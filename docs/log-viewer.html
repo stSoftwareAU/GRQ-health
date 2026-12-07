@@ -159,7 +159,7 @@
     </div>
 
     <!-- Issue #221: retention rule for published logs; must load before the inline script -->
-    <script src="./log-retention.js?v=1.1.33"></script>
+    <script src="./log-retention.js?v=1.1.34"></script>
     <script>
         // Get the log file path from URL parameters
         const urlParams = new URLSearchParams(window.location.search);
@@ -179,10 +179,10 @@
         
         async function loadLogFile(filePath) {
             try {
-                const response = await fetch(filePath);
+                const response = await fetch(filePath, {cache: 'no-store'});
                 if (!response.ok) {
                     // Issue #221: a 404 means no log is published at this path (removed or never written)
-                    if (response.status === 404) {
+                    if (response.status === 404 || response.status === 410) {
                         document.getElementById('logContainer').innerHTML = `
                             <div class="error">
                                 <i class="bi bi-exclamation-triangle"></i>
@@ -208,9 +208,12 @@
                 const writtenLabel = assessment.ts === null
                     ? 'write time unknown'
                     : 'written ' + escapeHtml(formatWriteTime(assessment.ts));
+                const cached = response.headers.get('X-Served-From-Cache') === 'true';
+                const fetchedAt = response.headers.get('X-Last-Fetched') || (cached ? null : new Date().toISOString());
+                const fetchedLabel = fetchedAt ? ' • last fetched ' + escapeHtml(new Date(fetchedAt).toLocaleString()) : '';
                 const headerHtml = `
                     <div class="log-header">
-                        <div class="log-title"><i class="bi bi-file-text"></i> ${escapeHtml(filePath.split('/').slice(1).join('/'))} <small class="text-muted">• ${writtenLabel}</small></div>
+                        <div class="log-title"><i class="bi bi-file-text"></i> ${escapeHtml(filePath.split('/').slice(1).join('/'))} <small class="text-muted">• ${writtenLabel}${fetchedLabel}${cached ? ' • Cached copy (offline)' : ''}</small></div>
                     </div>
                 `;
                 
