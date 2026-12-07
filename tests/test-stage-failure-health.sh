@@ -80,13 +80,13 @@ else
 fi
 
 # shellcheck disable=SC2154
-if echo "$exception_summary" | grep -q "discoveryReplay"; then
+if echo "$exception_summary" | grep >/dev/null "discoveryReplay"; then
     pass_test "failure summary names firstStage (summary=$exception_summary)"
 else
     fail_test "failure summary missing firstStage: $exception_summary"
 fi
 
-if echo "$exception_summary" | grep -q "42"; then
+if echo "$exception_summary" | grep >/dev/null "42"; then
     pass_test "failure summary names firstExitCode (summary=$exception_summary)"
 else
     fail_test "failure summary missing firstExitCode: $exception_summary"

@@ -84,13 +84,13 @@ else
     fail_test "truncated log lost the newest line"
 fi
 
-if head -n 1 "$WORK_DIR/big.out" | grep -q '^\[log truncated by run.sh: showing the last 4 KB of '; then
+if head -n 1 "$WORK_DIR/big.out" | grep >/dev/null '^\[log truncated by run.sh: showing the last 4 KB of '; then
     pass_test "truncated log starts with the marker line"
 else
     fail_test "marker line missing: $(head -n 1 "$WORK_DIR/big.out")"
 fi
 
-if sed -n '2p' "$WORK_DIR/big.out" | grep -q '^log line number [0-9]* with some padding to make it longer$'; then
+if sed -n '2p' "$WORK_DIR/big.out" | grep >/dev/null '^log line number [0-9]* with some padding to make it longer$'; then
     pass_test "truncated log starts on a line boundary"
 else
     fail_test "first kept line is partial: $(sed -n '2p' "$WORK_DIR/big.out")"
@@ -123,7 +123,7 @@ else
 fi
 
 # Test 7: no temp files left behind
-if find "$WORK_DIR" -name '*.tmp.*' | grep -q .; then
+if find "$WORK_DIR" -name '*.tmp.*' | grep >/dev/null .; then
     fail_test "temp files left behind"
 else
     pass_test "no temp files left behind"

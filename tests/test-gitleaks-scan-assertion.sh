@@ -46,7 +46,7 @@ fi
 
 # Test 2: the workflow test honours GITLEAKS_WORKFLOW_FILE (needed to test it at all)
 run_against_fixture "cli-form.yml"
-if echo "$OUTPUT" | grep -q "gitleaks.yml exists"; then
+if echo "$OUTPUT" | grep >/dev/null "gitleaks.yml exists"; then
     pass_test "GITLEAKS_WORKFLOW_FILE override is honoured"
 else
     fail_test "GITLEAKS_WORKFLOW_FILE override is ignored"
@@ -80,7 +80,7 @@ else
 fi
 
 # Test 6: the rejection names the missing scan, not a missing action
-if echo "$OUTPUT" | grep -qi "secret scan"; then
+if echo "$OUTPUT" | grep >/dev/null -i "secret scan"; then
     pass_test "Rejection message reports the missing secret scan"
 else
     fail_test "Rejection message does not mention the missing secret scan"

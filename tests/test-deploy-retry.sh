@@ -127,7 +127,7 @@ RETRY_BAD=""
 if [ -n "$RETRY_ATTEMPTS" ]; then
     while IFS='|' read -r idx uses sid coe has_if ifexpr; do
         [ -z "$uses" ] && continue
-        if [ "$has_if" != "yes" ] || ! echo "$ifexpr" | grep -q "failure"; then
+        if [ "$has_if" != "yes" ] || ! echo "$ifexpr" | grep >/dev/null "failure"; then
             RETRY_BAD+="step $idx (id='$sid') if='$ifexpr'"$'\n'
         fi
     done <<< "$RETRY_ATTEMPTS"
@@ -199,7 +199,7 @@ data = yaml.safe_load(open('$WORKFLOW_FILE'))
 env = data.get('jobs', {}).get('deploy', {}).get('environment', {})
 print(env.get('url', '') if isinstance(env, dict) else '')
 " 2>/dev/null)
-if echo "$ENV_URL" | grep -q 'steps.deployment.outputs.page_url'; then
+if echo "$ENV_URL" | grep >/dev/null 'steps.deployment.outputs.page_url'; then
     pass_test "environment url preserves steps.deployment.outputs.page_url"
 else
     fail_test "environment url must reference steps.deployment.outputs.page_url (got: '$ENV_URL')"

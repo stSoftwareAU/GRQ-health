@@ -547,7 +547,7 @@ else
     # Check if we're in a merge state
     if [ -f "${PROJECT_ROOT}/.git/MERGE_HEAD" ]; then
         # Check if repos.json is conflicted
-        if git diff --name-only --diff-filter=U 2>/dev/null | grep -q "^docs/repos.json$"; then
+        if git diff --name-only --diff-filter=U 2>/dev/null | grep >/dev/null "^docs/repos.json$"; then
             # For repos.json conflicts, take remote version (we'll update it next)
             git checkout --theirs "${REPOS_JSON}" 2>/dev/null
             git add "${REPOS_JSON}" 2>/dev/null
