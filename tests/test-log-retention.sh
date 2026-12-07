@@ -194,6 +194,12 @@ check_eq "existing destination still gives rc 2" "2" "$rc"
 check_same "existing destination is left byte-identical" "$T4/previous" "$T4/repo/docs/H1/node-4242.log"
 echo ""
 
+printf 'unrelated sentinel-named file\n' > "$T4/host/node-no-current-run-log.log"
+rc=0
+grq_publish_host_log "$T4/host" no-current-run-log "$T4/repo/docs/H1/node-4242.log" "$NOW" || rc=$?
+check_eq "explicit logless heartbeat returns rc 2" "2" "$rc"
+check_absent "logless heartbeat removes the previous publication" "$T4/repo/docs/H1/node-4242.log"
+
 echo "5. An expired source is not published"
 T5="$WORK_DIR/t5"
 mkdir -p "$T5/host" "$T5/repo/docs/H1"

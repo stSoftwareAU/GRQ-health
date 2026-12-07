@@ -266,6 +266,11 @@ grq_publish_host_log() {
         return 1
     fi
     now=$((10#$now))
+    # GRQ #5913: an explicit logless heartbeat invalidates this user's last log.
+    if [ "$node_pid" = no-current-run-log ]; then
+        rm -f "$dest" || return 1
+        return 2
+    fi
     if [ -n "$node_pid" ]; then
         src="$log_dir/node-$node_pid.log"
     else
