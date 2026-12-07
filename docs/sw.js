@@ -1,23 +1,25 @@
 // GRQ Health Dashboard Service Worker
-// Version: 1.1.33
+// Version: 1.1.34
 
 // Issue #213: the health data loader is shared with the dashboard so the
 // service worker syncs the same per-host documents the page reads. Versioned
 // like every other asset, so an updated worker cannot execute a stale loader.
-importScripts('./host-status.js?v=1.1.33');
+importScripts('./host-status.js?v=1.1.34', './log-retention.js?v=1.1.34');
 
-const CACHE_NAME = 'grq-health-v1.1.33';
-const STATIC_CACHE_NAME = 'grq-health-static-v1.1.33';
+const CACHE_NAME = 'grq-health-v1.1.34';
+const STATIC_CACHE_NAME = 'grq-health-static-v1.1.34';
 
 // Files to cache for offline functionality
 const STATIC_FILES = [
   './',
   './index.html',
-  './styles.css',
-  './theme.css?v=1.1.19',
-  './theme.js?v=1.1.19',
-  './host-status.js?v=1.1.33',
-  './dashboard.js?v=1.1.33',
+  './log-viewer.html',
+  './log-retention.js?v=1.1.34',
+  './styles.css?v=1.1.34',
+  './theme.css?v=1.1.20',
+  './theme.js?v=1.1.20',
+  './host-status.js?v=1.1.34',
+  './dashboard.js?v=1.1.34',
   './medical-check.png',
   './unhealthy.png',
   './manifest.json',
@@ -30,12 +32,6 @@ const STATIC_FILES = [
 
 // Issue #213: where the background sync parks the merged fleet snapshot.
 const OFFLINE_SNAPSHOT_URL = './host-status/offline-snapshot.json';
-
-// Issue #213: health data is the fleet-wide index.json plus the per-host
-// documents under host-status/. Both are treated as data, not static assets.
-function isHealthDataPath(pathname) {
-  return pathname.endsWith('index.json') || pathname.includes('/host-status/');
-}
 
 // The legacy fleet-wide document — every host in one file. The offline snapshot
 // has the same shape, so it can stand in for this request but not for a single
@@ -55,9 +51,7 @@ function offlineHealthResponse() {
       status: 503,
       statusText: 'Service Unavailable',
       headers: {
-        'Content-Type': 'application/json',
-        'X-Served-From-Cache': 'true',
-        'X-Validation-Warning': 'CACHED-DATA'
+        'Content-Type': 'application/json'
       }
     }
   );
@@ -71,7 +65,11 @@ self.addEventListener('install', (event) => {
     caches.open(STATIC_CACHE_NAME)
       .then((cache) => {
         console.log('Service Worker: Caching static files');
-        return cache.addAll(STATIC_FILES);
+        return Promise.all([
+          cache.addAll(STATIC_FILES.filter(path => path.startsWith('./'))),
+          ...STATIC_FILES.filter(path => path.startsWith('https://')).map(path =>
+            cache.add(path).catch(error => console.warn('CDN asset unavailable', path, error)))
+        ]);
       })
       .then(() => {
         console.log('Service Worker: Static files cached successfully');
@@ -79,6 +77,7 @@ self.addEventListener('install', (event) => {
       })
       .catch((error) => {
         console.error('Service Worker: Failed to cache static files', error);
+        throw error;
       })
   );
 });
@@ -107,103 +106,74 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch event - serve from cache when offline
-self.addEventListener('fetch', (event) => {
+function withHeaders(response, values) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(values)) headers.set(key, value);
+  return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+}
+
+async function networkFirst(request, url) {
+  const key = new URL(url);
+  if (key.pathname.endsWith('.json')) key.searchParams.delete('t');
+  if (request.mode === 'navigate' && key.pathname.endsWith('/log-viewer.html')) key.searchParams.delete('file');
+  const isLog = key.pathname.endsWith('.log');
+  let response;
+  try {
+    response = await fetch(request, {cache: 'no-store'});
+  } catch {
+    let cached = await (await caches.open(CACHE_NAME)).match(key.href) || await caches.match(key.href);
+    if (!cached && isLegacyFleetPath(key.pathname)) cached = await caches.match(OFFLINE_SNAPSHOT_URL);
+    if (!cached) return offlineHealthResponse();
+    if (isLog) {
+      const assessment = GrqLogRetention.assessLog(key.pathname, await cached.clone().text(), Math.floor(Date.now() / 1000));
+      if (assessment.ts === null || assessment.expired) {
+        await (await caches.open(CACHE_NAME)).delete(key.href);
+        return new Response('Log unavailable offline', {status: 410});
+      }
+    }
+    return withHeaders(cached, {'X-Served-From-Cache': 'true', 'X-Validation-Warning': 'CACHED-DATA'});
+  }
+
+  const cache = await caches.open(CACHE_NAME);
+  if (response.status === 404 || response.status === 410) {
+    await cache.delete(key.href);
+    await (await caches.open(STATIC_CACHE_NAME)).delete(key.href);
+    if (isLegacyFleetPath(key.pathname)) await cache.delete(OFFLINE_SNAPSHOT_URL);
+  }
+  if (response.status !== 200) return response;
+  response = withHeaders(response, {'X-Last-Fetched': new Date().toISOString()});
+  let cacheable = true;
+  if (isLog) {
+    const assessment = GrqLogRetention.assessLog(key.pathname, await response.clone().text(), Math.floor(Date.now() / 1000));
+    cacheable = assessment.ts !== null && !assessment.expired;
+  }
+  if (cacheable) {
+    // A fresh response is still usable if the browser has exhausted its cache quota.
+    await cache.put(key.href, response.clone()).catch(error => console.warn('Cache write failed', error));
+  } else {
+    await cache.delete(key.href);
+  }
+  return response;
+}
+
+self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  
-  // Skip non-GET requests
-  if (request.method !== 'GET') {
+  if (request.method !== 'GET' || !/^https?:$/.test(url.protocol)) return;
+  if (url.origin === self.location.origin && (request.mode === 'navigate' ||
+      /\.(?:json|log|html)$/.test(url.pathname))) {
+    event.respondWith(networkFirst(request, url));
     return;
   }
-  
-  // Skip chrome-extension and other non-http requests
-  if (!request.url.startsWith('http')) {
-    return;
-  }
-  
-  event.respondWith(
-    caches.match(request)
-      .then((cachedResponse) => {
-        // If we have a cached version, return it
-        if (cachedResponse) {
-          console.log('Service Worker: Serving from cache', request.url);
-          
-          // For data requests, add cache indicator header
-          if (isHealthDataPath(url.pathname)) {
-            const response = cachedResponse.clone();
-            response.headers.set('X-Served-From-Cache', 'true');
-            response.headers.set('X-Validation-Warning', 'CACHED-DATA');
-            return response;
-          }
-          
-          return cachedResponse;
-        }
-        
-        // If not in cache, try to fetch from network
-        return fetch(request)
-          .then((response) => {
-            // Don't cache non-successful responses
-            if (!response || response.status !== 200 || response.type !== 'basic') {
-              return response;
-            }
-
-            // Issue #213: health data is requested with a unique ?t= cache
-            // buster, so a cached copy can never be matched again. Caching it
-            // would grow the cache without bound — one dead entry per host per
-            // refresh. The background sync keeps the offline snapshot instead.
-            if (isHealthDataPath(url.pathname)) {
-              return response;
-            }
-            
-            // Clone the response for caching
-            const responseToCache = response.clone();
-            
-            // Cache the response for future use
-            caches.open(CACHE_NAME)
-              .then((cache) => {
-                cache.put(request, responseToCache);
-              });
-            
-            return response;
-          })
-          .catch((error) => {
-            console.log('Service Worker: Network request failed', request.url, error);
-            
-            // For navigation requests, return the cached index.html
-            if (request.mode === 'navigate') {
-              return caches.match('./index.html');
-            }
-            
-            // Issue #213: offline, serve the merged fleet snapshot the
-            // background sync parked — it is what the dashboard would have
-            // built from the network, so the whole fleet still renders.
-            if (isLegacyFleetPath(url.pathname)) {
-              return caches.match(OFFLINE_SNAPSHOT_URL)
-                .then((snapshot) => {
-                  if (!snapshot) {
-                    return offlineHealthResponse();
-                  }
-                  return snapshot.text().then((body) => new Response(body, {
-                    status: 200,
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'X-Served-From-Cache': 'true',
-                      'X-Validation-Warning': 'CACHED-DATA'
-                    }
-                  }));
-                });
-            }
-
-            // For other requests, return a basic offline response
-            if (isHealthDataPath(url.pathname)) {
-              return offlineHealthResponse();
-            }
-            
-            throw error;
-          });
-      })
-  );
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && response.type === 'basic') {
+      await (await caches.open(CACHE_NAME)).put(request, response.clone()).catch(console.warn);
+    }
+    return response;
+  })());
 });
 
 // Handle background sync for health data updates
