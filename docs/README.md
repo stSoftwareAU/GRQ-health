@@ -188,10 +188,12 @@ docs/
 ├── index.html          # Main dashboard page
 ├── index.json          # Host data
 ├── dashboard.js        # Dashboard functionality
+├── log-viewer.html     # Log viewer page for published logs
+├── log-retention.js    # Seven-day log retention rule (twin of helpers/log-retention.sh)
 ├── styles.css          # Styling
 ├── medical-check.png   # Favicon
 └── [hostname]/         # Individual host log directories
-    └── node-<user>.log # Per-user log file (one per unix user)
+    └── node-<user>.log # Per-user log: source-time header, then the last 64 KB; removed seven days after its source log was written (one per unix user)
 ```
 
 ## Browser Compatibility

@@ -58,7 +58,7 @@ env = job.get('env', {}) or {}
 print(env.get('NODE_OPTIONS', ''))
 " 2>/dev/null)
 
-if echo "$NODE_OPTIONS_VALUE" | grep -qE '\-\-no-deprecation|\-\-no-warnings'; then
+if echo "$NODE_OPTIONS_VALUE" | grep >/dev/null -E '\-\-no-deprecation|\-\-no-warnings'; then
     pass_test "deploy job sets NODE_OPTIONS to suppress deprecation warnings ('$NODE_OPTIONS_VALUE')"
 else
     fail_test "deploy job does not set NODE_OPTIONS=--no-deprecation (got: '$NODE_OPTIONS_VALUE')"
@@ -95,7 +95,7 @@ else:
     print('')
 " 2>/dev/null)
 
-if echo "$ENV_URL" | grep -q 'steps.deployment.outputs.page_url'; then
+if echo "$ENV_URL" | grep >/dev/null 'steps.deployment.outputs.page_url'; then
     pass_test "deploy environment url references steps.deployment.outputs.page_url"
 else
     fail_test "deploy environment url does not reference the deployment page_url (got: '$ENV_URL')"

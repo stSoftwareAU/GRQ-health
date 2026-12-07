@@ -53,6 +53,8 @@ ENDJSON
     if [ -f "$SCRIPT_DIR/../helpers/git-retry.sh" ]; then
         cp "$SCRIPT_DIR/../helpers/git-retry.sh" "$test_dir/helpers/git-retry.sh"
     fi
+    cp "$SCRIPT_DIR/../helpers/log-retention.sh" "$test_dir/helpers/log-retention.sh"
+    cp "$SCRIPT_DIR/../helpers/log-tail.sh" "$test_dir/helpers/log-tail.sh"
     chmod +x "$test_dir/helpers/repos.sh"
 
     echo "$test_dir"

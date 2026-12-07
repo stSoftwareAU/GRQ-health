@@ -34,8 +34,8 @@ fi
 
 # Test 2: --help prints usage and exits 0
 if HELP_OUT=$("$BUMP_SCRIPT" --help 2>&1) && \
-   echo "$HELP_OUT" | grep -qiE 'usage|options|--dry-run' && \
-   echo "$HELP_OUT" | grep -qE 'quarantine'; then
+   echo "$HELP_OUT" | grep >/dev/null -iE 'usage|options|--dry-run' && \
+   echo "$HELP_OUT" | grep >/dev/null -E 'quarantine'; then
     pass_test "--help prints a usage block mentioning --dry-run and quarantine"
 else
     fail_test "--help did not print expected usage block"
@@ -171,10 +171,10 @@ write_release_fixture "$SANDBOX" actions checkout v4.3.1 "$(hours_ago_iso 48)"
 write_tag_ref_fixture "$SANDBOX" actions checkout v4.3.1 "$NEW_SHA"
 
 if OUT=$(run_in_sandbox "$SANDBOX" --dry-run 2>&1); then
-    if echo "$OUT" | grep -q "actions/checkout" && \
-       echo "$OUT" | grep -q "$OLD_SHA" && \
-       echo "$OUT" | grep -q "$NEW_SHA" && \
-       echo "$OUT" | grep -qE 'v4\.0\.0.*v4\.3\.1'; then
+    if echo "$OUT" | grep >/dev/null "actions/checkout" && \
+       echo "$OUT" | grep >/dev/null "$OLD_SHA" && \
+       echo "$OUT" | grep >/dev/null "$NEW_SHA" && \
+       echo "$OUT" | grep >/dev/null -E 'v4\.0\.0.*v4\.3\.1'; then
         # Dry-run must NOT modify the file.
         if grep -q "$OLD_SHA" "$SANDBOX/.github/workflows/test.yml"; then
             pass_test "Happy path: --dry-run reports planned bump and does not write"
@@ -208,8 +208,8 @@ write_release_fixture "$SANDBOX" actions checkout v4.3.1 "$(hours_ago_iso 1)"
 write_tag_ref_fixture "$SANDBOX" actions checkout v4.3.1 "$NEW_SHA"
 
 if OUT=$(run_in_sandbox "$SANDBOX" --dry-run --quarantine-hours 24 2>&1); then
-    if echo "$OUT" | grep -qiE 'no bumps|already current|quarantine'; then
-        if ! echo "$OUT" | grep -q "$NEW_SHA"; then
+    if echo "$OUT" | grep >/dev/null -iE 'no bumps|already current|quarantine'; then
+        if ! echo "$OUT" | grep >/dev/null "$NEW_SHA"; then
             pass_test "Quarantine: a 1h-old release is skipped under 24h quarantine"
         else
             fail_test "Quarantine: a 1h-old release was not skipped"
@@ -242,7 +242,7 @@ write_release_fixture "$SANDBOX" actions checkout v4.3.1 "$(hours_ago_iso 48)"
 write_tag_ref_fixture "$SANDBOX" actions checkout v4.3.1 "$CURRENT_SHA"
 
 if OUT=$(run_in_sandbox "$SANDBOX" 2>&1); then
-    if echo "$OUT" | grep -qE 'OK no bumps -- actions already current'; then
+    if echo "$OUT" | grep >/dev/null -E 'OK no bumps -- actions already current'; then
         pass_test "No-op: pinned SHA matches latest in-quarantine release"
     else
         fail_test "No-op: expected 'OK no bumps -- actions already current'"
@@ -282,9 +282,9 @@ OUT=$(run_in_sandbox "$SANDBOX" 2>&1)
 RC=$?
 set -e
 if [ "$RC" -ne 0 ] && \
-   echo "$OUT" | grep -qE 'audit|quality' && \
-   echo "$OUT" | grep -q "actions/checkout" && \
-   echo "$OUT" | grep -q "$NEW_SHA"; then
+   echo "$OUT" | grep >/dev/null -E 'audit|quality' && \
+   echo "$OUT" | grep >/dev/null "actions/checkout" && \
+   echo "$OUT" | grep >/dev/null "$NEW_SHA"; then
     pass_test "Audit gate failure: script exits non-zero and prints offending bump"
 else
     fail_test "Audit gate failure: rc=$RC, output missing expected text"
@@ -309,9 +309,9 @@ write_release_fixture "$SANDBOX" stSoftwareAU some-action v1.1.0 "$(hours_ago_is
 write_tag_ref_fixture "$SANDBOX" stSoftwareAU some-action v1.1.0 "$NEW_SHA"
 
 if OUT=$(run_in_sandbox "$SANDBOX" --dry-run --quarantine-hours 24 2>&1); then
-    if echo "$OUT" | grep -q "stSoftwareAU/some-action" && \
-       echo "$OUT" | grep -q "$NEW_SHA" && \
-       echo "$OUT" | grep -qE 'v1\.0\.0.*v1\.1\.0'; then
+    if echo "$OUT" | grep >/dev/null "stSoftwareAU/some-action" && \
+       echo "$OUT" | grep >/dev/null "$NEW_SHA" && \
+       echo "$OUT" | grep >/dev/null -E 'v1\.0\.0.*v1\.1\.0'; then
         pass_test "Internal: stSoftwareAU/* action bumps under quarantine"
     else
         fail_test "Internal: expected internal action to bump despite recent release"

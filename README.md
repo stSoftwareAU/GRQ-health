@@ -63,15 +63,40 @@ A distributed health monitoring system that tracks the status of multiple hosts 
 - **Problem**: Some machines run multiple unix users; one user's heartbeat can mask another user's stuck state if we only store a single host heartbeat.
 - **Storage**: `docs/host-status/<HOST>.json` stores a per-host `users` map keyed by username, each with its own `heart_beat_ts` (and related fields).
 - **Health logic**: The dashboard treats the host as unhealthy if **any discovered user** is stale (uses the *oldest* user heartbeat for host health classification).
-- **Logs**: `run.sh` writes only `docs/<HOST>/node-<user>.log` (one file per user). The generic `node.log` is no longer created.
+- **Logs**: `run.sh` writes only `docs/<HOST>/node-<user>.log` (one file per user). The generic `node.log` is no longer created. The file starts with a one-line source-time header (Issue #221), followed by the last 64 KB of the host log.
 
 #### Published Logs Are a Tail Only (Issue #211):
 - **Problem**: `run.sh` copied the whole host log (up to ~8 MB) into `docs/<HOST>/` on every heartbeat and git kept every version. The repository reached 897 MB for a 32 MB working tree, and a full clone could no longer finish inside the fleet hooks' 60 s git bound.
-- **Rule**: No history of the logs is needed. `run.sh` publishes only the last 64 KB of `~/logs/node[-<pid>].log`, through `grq_copy_log_tail` in `helpers/log-tail.sh`. A truncated log starts on a line boundary under a one-line `[log truncated by run.sh: …]` marker. The full log stays on the host.
+- **Rule**: No history of the logs is needed. `run.sh` publishes only the last 64 KB of `~/logs/node[-<pid>].log`, through `grq_copy_log_tail` in `helpers/log-tail.sh`. A truncated log starts on a line boundary under a one-line `[log truncated by run.sh: …]` marker. The full log stays on the host. The published file's first line is the source-time header added by Issue #221; the tail follows it.
 - **Tuning**: set `GRQ_LOG_TAIL_BYTES` to change the limit. Invalid or zero values fall back to 64 KB.
 - **Unaffected**: `scan_log_errors` still reads the full local log, so exception counts on the dashboard do not change.
 - **Rollout**: each host shrinks its own `docs/<HOST>/node-<user>.log` on its next heartbeat. Do not truncate the committed logs by hand in a PR; every heartbeat rewrites them, so such a branch conflicts with `Develop` within minutes.
 - **Test**: `tests/test-log-tail.sh`.
+
+#### Seven-Day Log Retention (Issue #221):
+- **Problem**: On 2026-12-06 the owner asked for every log older than seven days to be removed. Three things defeated that. `run.sh` checked only that the local log existed, so an old log was republished and looked new. Failure logs under `docs/logs/<task-slug>/` survived forever once a task stopped failing. A checkout's file modification time is not the age of a log, because a checkout resets it.
+- **Rule**: A published log is kept for 7×24 h (604800 s) after its **source** write time. Exactly seven days old is kept; older is removed. The rule is `GRQ_LOG_RETENTION_SECS` in `helpers/log-retention.sh`, and its browser twin is `LOG_RETENTION_SECONDS` in `docs/log-retention.js`. `tests/test-log-viewer-retention.sh` fails when the two disagree.
+- **Source time**: Each time `run.sh` updates health information, it publishes `docs/<HOST>/node-<user>.log` from `~/logs/node-<NODE_PID>.log` when `NODE_PID` is set, and from `~/logs/node.log` otherwise. The two are never substituted for each other. The file's first line is `[grq-log source_ts=<epoch> source_utc=<ISO> source=<file>]`, where `source_ts` is the source log's modification time, clamped to now, followed by the 64 KB tail. A missing source publishes nothing, and the existing copy keeps its own recorded time. A source last written more than seven days ago is not republished, and a published copy with no header or an expired header is removed.
+- **Task logs**: `helpers/repos.sh --failed --log` stores the log as `docs/logs/<slug>/YYYYMMDD-HHMMSS[-N].log`, named from the source log's UTC write time (for `--log -`, the time the input is read). A log last written more than seven days ago is not stored. The failure is still recorded, and its `last_failure_log` is removed. The 5-file cap still applies.
+- **Daily prune**: `run.sh`'s `main()` calls `run_daily_log_prune` on every invocation, before the heartbeat check, so it runs whether or not this host's heartbeat is due. It runs at most once per 24 h per checkout, recorded in `.health-state/log-prune-ts`. It removes every expired `docs/*/node*.log` and `docs/logs/*/*.log`, for any host and any task, so dormant hosts and tasks that have stopped failing are cleaned up too. Host logs are aged by the header's `source_ts`; task logs by the UTC write time in their name. The prune commits "Prune health logs older than seven days" and pushes without force. It decides on the freshly fetched tip. If the push is rejected, it drops only its own commit, re-decides on the new tip, and retries, up to three attempts. A day that fails writes no stamp, so the next run retries it. With `--no-git` it prunes the working tree only.
+- **Legacy logs**: A file with neither a header nor a UTC write time in its name is aged by the committer time of the last commit that changed it. This is a migration fallback only; a file's modification time is never used. In a shallow clone, where that commit is the shallow boundary, the age is unknown: the file is kept and a warning is written to stderr.
+- **Dead references**: After the prune, `last_failure_log` references in `docs/repos.json` and `docs/hosts/*.json`, and `log` references in `docs/feeds/*.json`, that point at missing files are removed. `last_failure_ts`, the exit code and the message are kept. Other health data is not touched.
+- **Viewer**: `docs/log-viewer.html` shows `written <local date and time> (<UTC ISO>)` from the header, or from the name of a task log, and `write time unknown` for a legacy log with neither. It never shows the time the page was opened. An expired log's text is never displayed; a message is shown instead. Expiry is judged on the content the viewer receives, so a copy served from the service-worker cache while offline is refused too. A log with no known write time is shown, not refused. A 404 shows "No log published".
+- **Test**: `tests/test-log-retention.sh`, `tests/test-run-log-retention.sh`, `tests/test-repos-log-retention.sh`, `tests/test-log-viewer-retention.sh`.
+
+```mermaid
+flowchart TD
+    A["run.sh updates health information<br/>publish_user_log"] --> B{"local source file exists?"}
+    B -- No --> C["Publish nothing<br/>existing copy keeps its recorded time"]
+    B -- Yes --> D{"source written more than<br/>seven days ago?"}
+    D -- Yes --> E["Do not republish<br/>remove copy if no header or expired header"]
+    D -- No --> F["Publish: source_ts header<br/>plus 64 KB tail"]
+    G["run.sh main(), every invocation<br/>run_daily_log_prune, at most once per 24 h"] --> H{"docs/*/node*.log and<br/>docs/logs/*/*.log expired?"}
+    H -- Yes --> I["Delete the log<br/>then clear dead log references"]
+    H -- No --> J["Keep"]
+    H -- Unknown age --> K["Keep and warn on stderr"]
+    I --> L["Commit and push without force<br/>re-decide on rejection, up to 3 attempts"]
+```
 
 #### Cloning This Repository (Issue #211):
 Until the old log history is pruned, consumers that only need the current tree should avoid downloading it:
@@ -432,7 +457,7 @@ Anything that cannot be explained stays `error`: an unexplained silence must sta
 - `last_failure_exit_code` — (optional) the non-zero exit status of the failed task
 - `last_failure_message` — (optional) a one-line summary of the failure
 
-When a successful run occurs (`last_commit_ts > last_failure_ts`), the failure fields are left in place so operators can still inspect the most recent failure, but the dashboard treats them as stale. Log files are stored under `docs/logs/<task-slug>/` with a retention cap of 5 files per task. Task slugs are derived from the task name with unsafe characters replaced by hyphens.
+When a successful run occurs (`last_commit_ts > last_failure_ts`), the failure fields are left in place so operators can still inspect the most recent failure, but the dashboard treats them as stale. Log files are stored under `docs/logs/<task-slug>/` as `YYYYMMDD-HHMMSS[-N].log`, named from the source log's UTC write time, with a retention cap of 5 files per task. A log whose source was last written more than seven days ago is not stored; the failure is still recorded, and its `last_failure_log` is removed. Logs that expire later are removed by the daily prune, and their references are cleared (see [Seven-Day Log Retention](#seven-day-log-retention-issue-221)). Task slugs are derived from the task name with unsafe characters replaced by hyphens.
 
 **⚠️ Security note**: Log file contents are committed publicly. Callers must ensure logs do not contain secrets or sensitive data before passing them to `repos.sh --failed --log`.
 

@@ -23,6 +23,9 @@ set -euo pipefail
 #   ./helpers/repos.sh "Dividends"
 #   ./helpers/repos.sh "Quality" --failed --log /tmp/run.log --exit-code 1 --message "lint errors"
 #
+# Log retention (Issue #221): a log file last written more than seven days ago
+# is not published. The failure is still recorded, without a log link.
+#
 # Status signalling (Issue #122):
 #   On every exit, a one-line machine-readable status is written to stderr:
 #     repos.sh status=<status> reason=<reason> name='<repo_name>'
@@ -68,6 +71,14 @@ trap emit_status_on_exit EXIT
 if [ -f "${SCRIPT_DIR}/git-retry.sh" ]; then
     # shellcheck disable=SC1091
     . "${SCRIPT_DIR}/git-retry.sh"
+fi
+
+# Source log retention helpers (Issue #221). Only --failed mode needs them, and
+# that is checked once the arguments are parsed.
+# shellcheck source=./log-retention.sh
+if [ -f "${SCRIPT_DIR}/log-retention.sh" ]; then
+    # shellcheck disable=SC1091
+    . "${SCRIPT_DIR}/log-retention.sh"
 fi
 
 # Validate repo name: alphanumeric, hyphens, underscores, periods, colons, forward slashes, spaces
@@ -258,6 +269,14 @@ if [ "$FAILED_MODE" = true ] && [ -z "$LOG_PATH" ]; then
     exit 1
 fi
 
+# Issue #221: --failed dates the stored log with the retention helpers
+if [ "$FAILED_MODE" = true ] && ! declare -F grq_log_is_expired >/dev/null 2>&1; then
+    RUN_STATUS="failed"
+    RUN_REASON="validation-failed"
+    echo "Error: helpers/log-retention.sh (grq_log_is_expired) is missing; cannot record a failure log." >&2
+    exit 1
+fi
+
 # Validate the log path if provided
 if [ -n "$LOG_PATH" ]; then
     if ! validate_log_path "$LOG_PATH"; then
@@ -270,16 +289,46 @@ fi
 # Get current UTC timestamp (Unix timestamp)
 CURRENT_TS=$(date +%s)
 
-# Function to store the failure log file and enforce retention
+# Function to store the failure log file and enforce retention (Issue #221).
+# The stored name is the SOURCE log's own UTC write time, not the time of this
+# call, so the daily prune and the log viewer read the genuine write time. For
+# stdin ("-") the source time is CURRENT_TS (read now). For a file it is the
+# file's mtime, clamped to at most CURRENT_TS. A log whose write time cannot be
+# read, or that was last written more than seven days ago, is not published: a
+# warning goes to stderr, nothing is written, and the function returns 3 with no
+# stdout. Otherwise it echoes the repo-relative path of the stored log.
 store_failure_log() {
     local task_slug
     task_slug=$(sanitise_task_slug "$REPO_NAME")
     local log_dir="${PROJECT_ROOT}/docs/logs/${task_slug}"
+
+    # Source write time of the log (Issue #221)
+    local source_ts=""
+    if [ "$LOG_PATH" = "-" ]; then
+        source_ts="$CURRENT_TS"
+    else
+        local mtime=""
+        if ! mtime=$(grq_file_mtime "$LOG_PATH"); then
+            echo "Warning: log ${LOG_PATH} has no known write time; failure recorded without a log" >&2
+            return 3
+        fi
+        source_ts=$((10#$mtime))
+        if [ "$source_ts" -gt "$CURRENT_TS" ]; then
+            source_ts="$CURRENT_TS"
+        fi
+        if grq_log_is_expired "$source_ts" "$CURRENT_TS"; then
+            local source_iso=""
+            source_iso=$(grq_epoch_to_utc_iso "$source_ts") || source_iso="an unknown time"
+            echo "Warning: log ${LOG_PATH} was last written ${source_iso}, more than seven days ago; failure recorded without a log" >&2
+            return 3
+        fi
+    fi
+
     mkdir -p "$log_dir"
 
-    # Generate timestamped filename with unique suffix to avoid collisions
+    # Name the file after the source write time, with unique suffix to avoid collisions
     local log_ts
-    log_ts=$(date -u +"%Y%m%d-%H%M%S")
+    log_ts=$(grq_epoch_to_utc_stamp "$source_ts") || return 1
     local log_filename="${log_ts}.log"
     # If file already exists, append a numeric suffix
     local suffix=1
@@ -371,6 +420,9 @@ update_repos_json_success() {
 }
 
 # Function to update repos.json for a failed run
+# An empty path means no log was published (Issue #221): an existing entry drops
+# its last_failure_log so a previous run's log is never attached to this failure,
+# and a new entry is created without one. The other failure fields are set as usual.
 update_repos_json_failure() {
     local log_relative_path="$1"
 
@@ -394,12 +446,18 @@ update_repos_json_failure() {
     if [ -n "$EXISTING_REPO" ]; then
         # Update existing repo with failure fields (do NOT touch last_commit_ts)
         local jq_filter
-        jq_filter='.repos |= map(if .name == $name then .last_failure_ts = ($ts | tonumber) | .last_failure_log = $log'
+        jq_filter='.repos |= map(if .name == $name then .last_failure_ts = ($ts | tonumber)'
 
         local jq_args=()
         jq_args+=(--arg name "$REPO_NAME")
         jq_args+=(--arg ts "$CURRENT_TS")
-        jq_args+=(--arg log "$log_relative_path")
+
+        if [ -n "$log_relative_path" ]; then
+            jq_filter="$jq_filter"' | .last_failure_log = $log'
+            jq_args+=(--arg log "$log_relative_path")
+        else
+            jq_filter="$jq_filter"' | del(.last_failure_log)'
+        fi
 
         if [ -n "$FAILURE_EXIT_CODE" ]; then
             jq_filter="$jq_filter"' | .last_failure_exit_code = ($exit_code | tonumber)'
@@ -419,7 +477,7 @@ update_repos_json_failure() {
         # Add new repo entry with failure fields (no last_commit_ts since it never succeeded)
         local new_entry
         new_entry=$(jq -n --arg name "$REPO_NAME" --arg ts "$CURRENT_TS" --arg log "$log_relative_path" \
-            '{name: $name, last_commit_ts: 0, last_failure_ts: ($ts | tonumber), last_failure_log: $log}')
+            '{name: $name, last_commit_ts: 0, last_failure_ts: ($ts | tonumber)} | if $log == "" then . else . + {last_failure_log: $log} end')
 
         if [ -n "$FAILURE_EXIT_CODE" ]; then
             new_entry=$(echo "$new_entry" | jq --arg ec "$FAILURE_EXIT_CODE" '. + {last_failure_exit_code: ($ec | tonumber)}')
@@ -436,8 +494,19 @@ update_repos_json_failure() {
 
 # Main logic: decide between success and failure modes
 if [ "$FAILED_MODE" = true ]; then
-    # Store the log file first
-    LOG_RELATIVE_PATH=$(store_failure_log)
+    # Store the log file first (Issue #221). Status 3 means the log was not
+    # published (too old or no known write time): the failure is still recorded,
+    # without a log link.
+    STORE_RC=0
+    LOG_RELATIVE_PATH=$(store_failure_log) || STORE_RC=$?
+    if [ "$STORE_RC" -eq 3 ]; then
+        LOG_RELATIVE_PATH=""
+    elif [ "$STORE_RC" -ne 0 ]; then
+        RUN_STATUS="failed"
+        RUN_REASON="unknown"
+        echo "Error: could not store the failure log ${LOG_PATH}." >&2
+        exit 1
+    fi
 
     # Update repos.json with failure info
     update_repos_json_failure "$LOG_RELATIVE_PATH"
@@ -478,7 +547,7 @@ else
     # Check if we're in a merge state
     if [ -f "${PROJECT_ROOT}/.git/MERGE_HEAD" ]; then
         # Check if repos.json is conflicted
-        if git diff --name-only --diff-filter=U 2>/dev/null | grep -q "^docs/repos.json$"; then
+        if git diff --name-only --diff-filter=U 2>/dev/null | grep >/dev/null "^docs/repos.json$"; then
             # For repos.json conflicts, take remote version (we'll update it next)
             git checkout --theirs "${REPOS_JSON}" 2>/dev/null
             git add "${REPOS_JSON}" 2>/dev/null
@@ -543,7 +612,16 @@ reapply_health_update() {
         # re-create it when the source log is still a readable file; a consumed
         # stdin log ("-") cannot be reproduced, so surface a dropped update.
         if [ "$LOG_PATH" != "-" ] && [ -f "$LOG_PATH" ]; then
-            LOG_RELATIVE_PATH=$(store_failure_log)
+            STORE_RC=0
+            LOG_RELATIVE_PATH=$(store_failure_log) || STORE_RC=$?
+            if [ "$STORE_RC" -eq 3 ]; then
+                LOG_RELATIVE_PATH=""
+            elif [ "$STORE_RC" -ne 0 ]; then
+                RUN_STATUS="failed"
+                RUN_REASON="unknown"
+                echo "Error: could not store the failure log ${LOG_PATH}." >&2
+                return 1
+            fi
             FILES_TO_ADD=("${REPOS_JSON}")
             local reapply_slug reapply_log_dir
             reapply_slug=$(sanitise_task_slug "$REPO_NAME")

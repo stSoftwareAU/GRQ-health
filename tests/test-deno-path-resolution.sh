@@ -48,7 +48,7 @@ mkdir -p "$EMPTY_HOME"
 OUTPUT="$(env -i HOME="$EMPTY_HOME" PATH="$REAL_DENO_DIR:/usr/bin:/bin" DENO= \
     bash -c 'unset DENO; source "$1/extract-functions.sh" && run_js_test "console.log(\"TEST_RESULT:path:PASS:ran via \" + Deno.execPath())"' \
     _ "$SCRIPT_DIR" 2>&1 || true)"
-if echo "$OUTPUT" | grep -q '^TEST_RESULT:path:PASS:'; then
+if echo "$OUTPUT" | grep >/dev/null '^TEST_RESULT:path:PASS:'; then
     pass "deno found on PATH when \$HOME/.deno is absent"
 else
     fail "deno on PATH was not used when \$HOME/.deno is absent"
@@ -68,7 +68,7 @@ chmod +x "$SHIM_DIR/deno"
 OUTPUT="$(env -i HOME="$EMPTY_HOME" PATH="$REAL_DENO_DIR:/usr/bin:/bin" DENO="$SHIM_DIR/deno" \
     bash -c 'source "$1/extract-functions.sh" && run_js_test "console.log(\"TEST_RESULT:override:PASS:ok\")"' \
     _ "$SCRIPT_DIR" 2>&1 || true)"
-if echo "$OUTPUT" | grep -q '^SHIM_INVOKED$' && echo "$OUTPUT" | grep -q '^TEST_RESULT:override:PASS:'; then
+if echo "$OUTPUT" | grep >/dev/null '^SHIM_INVOKED$' && echo "$OUTPUT" | grep >/dev/null '^TEST_RESULT:override:PASS:'; then
     pass "\$DENO override is honoured ahead of PATH"
 else
     fail "\$DENO override was not used"
@@ -83,13 +83,13 @@ OUTPUT="$(env -i HOME="$EMPTY_HOME" PATH="/usr/bin:/bin" \
     _ "$SCRIPT_DIR" 2>&1)"
 STATUS=$?
 set -e
-if [ "$STATUS" -ne 0 ] && echo "$OUTPUT" | grep -q 'deno not found' && ! echo "$OUTPUT" | grep -q 'STILL_RUNNING'; then
+if [ "$STATUS" -ne 0 ] && echo "$OUTPUT" | grep >/dev/null 'deno not found' && ! echo "$OUTPUT" | grep >/dev/null 'STILL_RUNNING'; then
     pass "missing deno fails loud with a clear message (exit $STATUS)"
 else
     fail "missing deno did not fail loud (exit $STATUS)"
     echo "$OUTPUT" | sed 's/^/    /'
 fi
-if echo "$OUTPUT" | grep -q 'No such file or directory'; then
+if echo "$OUTPUT" | grep >/dev/null 'No such file or directory'; then
     fail "missing deno still leaks a shell 'No such file or directory' error"
 else
     pass "no shell 'No such file or directory' noise when deno is missing"

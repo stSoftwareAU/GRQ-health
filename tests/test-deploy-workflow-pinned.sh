@@ -50,7 +50,7 @@ MISSING_VERSION=""
 if [ -n "$USES_LINES" ]; then
     while IFS= read -r line; do
         # Require a `# vX.Y[.Z]` style trailing comment after the SHA
-        if ! echo "$line" | grep -qE '@[0-9a-f]{40}\s+#\s*v[0-9]+(\.[0-9]+){1,2}'; then
+        if ! echo "$line" | grep >/dev/null -E '@[0-9a-f]{40}\s+#\s*v[0-9]+(\.[0-9]+){1,2}'; then
             MISSING_VERSION+="$line"$'\n'
         fi
     done <<< "$USES_LINES"
@@ -73,7 +73,7 @@ fi
 
 # Test 6: a comment block in deploy.yml documents the SHA pin convention
 COMMENT_LINES=$(grep -E '^\s*#' "$WORKFLOW_FILE" || true)
-if echo "$COMMENT_LINES" | grep -qiE 'pin' && echo "$COMMENT_LINES" | grep -qiE 'sha'; then
+if echo "$COMMENT_LINES" | grep >/dev/null -iE 'pin' && echo "$COMMENT_LINES" | grep >/dev/null -iE 'sha'; then
     pass_test "Pin convention is documented via comments in deploy.yml"
 else
     fail_test "deploy.yml does not document the SHA pin convention via comments"

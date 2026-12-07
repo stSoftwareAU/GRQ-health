@@ -84,7 +84,7 @@ else
 fi
 
 # Test 3: it names the script an operator actually runs.
-if printf '%s' "$BUMP_BODY" | grep -q -- 'bump-deps.sh'; then
+if printf '%s' "$BUMP_BODY" | grep >/dev/null -- 'bump-deps.sh'; then
     pass_test "Emergency section names bump-deps.sh"
 else
     fail_test "Emergency section does not name bump-deps.sh"
@@ -101,7 +101,7 @@ fi
 
 # Test 5: it gives a concrete value, so the procedure is runnable rather
 # than a gesture at one.
-if printf '%s' "$BUMP_BODY" | grep -qE -- '--[a-z][-a-z]*hours[ =]+[0-9]+'; then
+if printf '%s' "$BUMP_BODY" | grep >/dev/null -E -- '--[a-z][-a-z]*hours[ =]+[0-9]+'; then
     pass_test "Emergency section shows the flag with a concrete value"
 else
     fail_test "Emergency section shows no concrete value for the override"
@@ -110,7 +110,7 @@ fi
 # Test 6: the documented flag is genuinely accepted by bump-deps.sh.
 # Runs the real script; --help parses args without touching the network.
 if [ -n "$DOC_FLAG" ]; then
-    if "$BUMP_SCRIPT" --help < /dev/null 2>&1 | grep -q -- "$DOC_FLAG"; then
+    if "$BUMP_SCRIPT" --help < /dev/null 2>&1 | grep >/dev/null -- "$DOC_FLAG"; then
         pass_test "bump-deps.sh --help documents the flag SECURITY.md names"
     else
         fail_test "bump-deps.sh does not document '$DOC_FLAG' (runbook has drifted)"
@@ -131,7 +131,7 @@ fi
 
 # Test 8: the procedure is gated on a human and leaves a record, rather
 # than letting anyone bypass quarantine unrecorded.
-if printf '%s' "$BUMP_BODY" | grep -qiE 'advisor|issue|@[A-Za-z0-9][-A-Za-z0-9]*'; then
+if printf '%s' "$BUMP_BODY" | grep >/dev/null -iE 'advisor|issue|@[A-Za-z0-9][-A-Za-z0-9]*'; then
     pass_test "Emergency section names a human gate or record"
 else
     fail_test "Emergency section names no human gate or record"
@@ -139,7 +139,7 @@ fi
 
 # Test 9: the override is per-run — the default window must be restored,
 # otherwise an incident permanently disables quarantine.
-if printf '%s' "$BUMP_BODY" | grep -qiE 'restore|revert|per-run|single run|this run|not.*permanent|do not commit'; then
+if printf '%s' "$BUMP_BODY" | grep >/dev/null -iE 'restore|revert|per-run|single run|this run|not.*permanent|do not commit'; then
     pass_test "Emergency section states the override is per-run only"
 else
     fail_test "Emergency section does not state the override is per-run only"

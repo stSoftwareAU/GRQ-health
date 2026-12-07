@@ -112,7 +112,7 @@ USES_LINES=$(grep -E '^\s*-?\s*uses:\s*\S+@[0-9a-f]{40}' "$WORKFLOW_FILE" || tru
 MISSING_VERSION=""
 if [ -n "$USES_LINES" ]; then
     while IFS= read -r line; do
-        if ! echo "$line" | grep -qE '@[0-9a-f]{40}\s+#\s*v[0-9]+(\.[0-9]+){1,2}'; then
+        if ! echo "$line" | grep >/dev/null -E '@[0-9a-f]{40}\s+#\s*v[0-9]+(\.[0-9]+){1,2}'; then
             MISSING_VERSION+="$line"$'\n'
         fi
     done <<< "$USES_LINES"

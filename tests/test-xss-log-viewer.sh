@@ -8,6 +8,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=tests/find-deno.sh
 source "$SCRIPT_DIR/find-deno.sh"
 LOG_VIEWER="$SCRIPT_DIR/../docs/log-viewer.html"
+# Issue #221: the page loads this before its inline script, so the tests must too.
+LOG_RETENTION_JS="$SCRIPT_DIR/../docs/log-retention.js"
 
 echo "Testing Issue #34: XSS prevention in log-viewer.html"
 echo "===================================================="
@@ -32,7 +34,7 @@ extract_log_viewer_script() {
 }
 
 # Test 1: Error path — hostname and error.message are escaped
-OUTPUT_ERROR=$(echo '
+OUTPUT_ERROR=$({ cat "$LOG_RETENTION_JS"; echo '
 const mockElements = {};
 globalThis.document = {
     getElementById: function(id) {
@@ -60,10 +62,10 @@ if (hasRawScript || hasRawImg) {
 } else {
     console.log("TEST_RESULT:error-path-xss:PASS:error path output properly escaped");
 }
-' | "$DENO" run - 2>&1)
+'; } | "$DENO" run - 2>&1)
 
-# Test 2: Success path — hostname is escaped in log header
-OUTPUT_SUCCESS=$(echo '
+# Test 2: Success path — hostname is escaped in log header, and the success branch renders
+OUTPUT_SUCCESS=$({ cat "$LOG_RETENTION_JS"; echo '
 const mockElements = {};
 globalThis.document = {
     getElementById: function(id) {
@@ -97,7 +99,15 @@ if (hasRawImg) {
 } else {
     console.log("TEST_RESULT:success-path-xss:FAIL:escaped hostname not found in output");
 }
-' | "$DENO" run - 2>&1)
+// The success branch must really render: log text inside .log-content, and no error panel.
+const rendered = html.includes("class=\"log-content\"") && html.includes("Normal log line");
+const errorPanel = html.includes("Error Loading Log File");
+if (rendered && !errorPanel) {
+    console.log("TEST_RESULT:success-branch-rendered:PASS:log text rendered in log-content, no error panel");
+} else {
+    console.log("TEST_RESULT:success-branch-rendered:FAIL:rendered=" + rendered + " errorPanel=" + errorPanel);
+}
+'; } | "$DENO" run - 2>&1)
 
 # Parse results from both tests
 for OUTPUT in "$OUTPUT_ERROR" "$OUTPUT_SUCCESS"; do

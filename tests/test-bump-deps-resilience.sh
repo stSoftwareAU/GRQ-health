@@ -91,9 +91,9 @@ OUT=$(run_in_sandbox "$SANDBOX" 2>&1)
 RC=$?
 set -e
 if [ "$RC" -eq 0 ] \
-   && echo "$OUT" | grep -qE '^OK no bumps' \
-   && echo "$OUT" | grep -qi 'warning' \
-   && echo "$OUT" | grep -q 'actions/checkout' \
+   && echo "$OUT" | grep >/dev/null -E '^OK no bumps' \
+   && echo "$OUT" | grep >/dev/null -i 'warning' \
+   && echo "$OUT" | grep >/dev/null 'actions/checkout' \
    && grep -q "$OLD_SHA" "$SANDBOX/.github/workflows/test.yml"; then
     pass_test "Release lookup failure: exits 0, warns, leaves the pin untouched"
 else
@@ -117,7 +117,7 @@ set +e
 OUT=$(run_in_sandbox "$SANDBOX" 2>&1)
 RC=$?
 set -e
-if [ "$RC" -eq 0 ] && echo "$OUT" | grep -q 'API rate limit exceeded'; then
+if [ "$RC" -eq 0 ] && echo "$OUT" | grep >/dev/null 'API rate limit exceeded'; then
     pass_test "Diagnosis: the gh error text reaches the operator"
 else
     fail_test "Diagnosis: gh's own error text was swallowed (rc=$RC)"
@@ -150,7 +150,7 @@ OUT=$(run_in_sandbox "$SANDBOX" 2>&1)
 RC=$?
 set -e
 if [ "$RC" -eq 0 ] \
-   && echo "$OUT" | grep -qi 'warning' \
+   && echo "$OUT" | grep >/dev/null -i 'warning' \
    && grep -q "$OLD_SHA" "$SANDBOX/.github/workflows/test.yml"; then
     pass_test "Tag resolution failure: exits 0 and leaves the pin untouched"
 else
@@ -196,7 +196,7 @@ WF="$SANDBOX/.github/workflows/test.yml"
 if [ "$RC" -eq 0 ] \
    && grep -q "actions/setup-node@$NEW_SHA" "$WF" \
    && grep -q "actions/checkout@$OLD_SHA" "$WF" \
-   && echo "$OUT" | grep -q 'actions/checkout'; then
+   && echo "$OUT" | grep >/dev/null 'actions/checkout'; then
     pass_test "Partial outage: the reachable action bumps, the failed one is skipped"
 else
     fail_test "Partial outage: rc=$RC, expected setup-node bumped and checkout skipped"
@@ -291,9 +291,9 @@ GHEOF
     RC=$?
     set -e
     if [ "$RC" -eq 0 ] \
-       && echo "$OUT" | grep -qE '^OK no bumps' \
-       && echo "$OUT" | grep -qi 'warning' \
-       && echo "$OUT" | grep -q "definitely-not-installed-$missing"; then
+       && echo "$OUT" | grep >/dev/null -E '^OK no bumps' \
+       && echo "$OUT" | grep >/dev/null -i 'warning' \
+       && echo "$OUT" | grep >/dev/null "definitely-not-installed-$missing"; then
         pass_test "Missing '$missing' on PATH: warned no-op, exit 0"
     else
         fail_test "Missing '$missing' on PATH: rc=$RC, expected a warned no-op"
@@ -318,8 +318,8 @@ OUT=$(run_in_sandbox "$SANDBOX" 2>&1)
 RC=$?
 set -e
 if [ "$RC" -eq 0 ] \
-   && echo "$OUT" | grep -qi 'unparseable response' \
-   && echo "$OUT" | grep -qi 'jq' \
+   && echo "$OUT" | grep >/dev/null -i 'unparseable response' \
+   && echo "$OUT" | grep >/dev/null -i 'jq' \
    && grep -q "$OLD_SHA" "$SANDBOX/.github/workflows/test.yml"; then
     pass_test "Non-JSON body: exits 0 and reports jq's own diagnostic"
 else
@@ -350,7 +350,7 @@ RC=$?
 set -e
 BUMP_TEST_ENV=()
 ATTEMPTS=$(cat "$SANDBOX/attempts" 2>/dev/null || echo 0)
-if [ "$RC" -eq 0 ] && [ "$ATTEMPTS" -eq 1 ] && echo "$OUT" | grep -q '404'; then
+if [ "$RC" -eq 0 ] && [ "$ATTEMPTS" -eq 1 ] && echo "$OUT" | grep >/dev/null '404'; then
     pass_test "Permanent 404: called once, not retried, reported"
 else
     fail_test "Permanent 404: attempts=$ATTEMPTS rc=$RC, expected a single call"
@@ -370,8 +370,8 @@ RC=$?
 set -e
 BUMP_TEST_ENV=()
 if [ "$RC" -eq 0 ] \
-   && echo "$OUT" | grep -q 'no-such-gh-binary' \
-   && echo "$OUT" | grep -q 'no-such-jq-binary'; then
+   && echo "$OUT" | grep >/dev/null 'no-such-gh-binary' \
+   && echo "$OUT" | grep >/dev/null 'no-such-jq-binary'; then
     pass_test "Both tools missing: a single run names both"
 else
     fail_test "Both tools missing: rc=$RC, expected both names in one run"
@@ -390,7 +390,7 @@ for bad in "BUMP_DEPS_API_ATTEMPTS=abc" "BUMP_DEPS_API_ATTEMPTS=0" \
     RC=$?
     set -e
     rm -rf "$EMPTY_DIR"
-    if [ "$RC" -eq 1 ] && echo "$OUT" | grep -qi 'ERROR'; then
+    if [ "$RC" -eq 1 ] && echo "$OUT" | grep >/dev/null -i 'ERROR'; then
         pass_test "Invalid setting '$bad' is rejected with exit 1"
     else
         fail_test "Invalid setting '$bad': rc=$RC, expected exit 1"
@@ -403,7 +403,7 @@ set +e
 OUT=$("$BUMP_SCRIPT" --no-such-flag 2>&1)
 RC=$?
 set -e
-if [ "$RC" -eq 1 ] && echo "$OUT" | grep -q 'unknown option'; then
+if [ "$RC" -eq 1 ] && echo "$OUT" | grep >/dev/null 'unknown option'; then
     pass_test "Usage error: an unknown flag still exits 1"
 else
     fail_test "Usage error: rc=$RC, expected exit 1 for an unknown flag"
