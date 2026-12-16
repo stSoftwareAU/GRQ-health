@@ -1,8 +1,8 @@
 # Producer return (producer-return-v1)
 
-Generated: 2026-12-16T01:01:42.000Z | GRQ version: 1.2.170 | Window: 28 days | Half-life: 7 days
+Generated: 2026-12-16T01:13:30.000Z | GRQ version: 1.2.168 | Window: 28 days | Half-life: 7 days
 
-Coverage: 11932 rows, 2026-11-27T16:56:36.000Z → 2026-12-15T23:42:55.000Z, 18.3 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2
+Coverage: 11941 rows, 2026-11-27T16:56:36.000Z → 2026-12-15T23:58:54.000Z, 18.3 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2
 
 Current corpus: 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97
 
@@ -12,8 +12,8 @@ Hand pools: elephant (ATO 1, Backprop 1, Forests 3, IntelligentDesign 1, Lamarck
 
 | Data sha | First row | Last row | Rows | Age (days) | Weight |
 | --- | --- | --- | --- | --- | --- |
-| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-12-13T14:17:31.000Z | 6006 | 2.45 | 0.78479 |
-| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-15T23:42:55.000Z | 904 | 0.05 | 0.994597 |
+| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-12-13T14:17:31.000Z | 6006 | 2.46 | 0.784154 |
+| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-15T23:42:55.000Z | 906 | 0.06 | 0.99379 |
 
 ## Pool weights
 
@@ -104,7 +104,7 @@ Follow share in the after-window: 0 of 0 producer runs (n/a)
 
 ### rocket
 
-Follow: eligible: 18.27832175925926 days of ledger coverage, 13 dated history files with derived weights, verdict pending
+Follow: eligible: 18.289421296296297 days of ledger coverage, 13 dated history files with derived weights, verdict pending
 
 Verdict: pending (computed) — no rocket ledger row has pool_mode=follow yet
 
@@ -128,7 +128,7 @@ Switch: 2026-12-11T23:10:08.000Z
 | Window | Start | End | Days covered | Fleet gain | Fleet host-hours | Gain per host-hour |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | 2026-11-27T00:00:00.000Z | 2026-12-11T00:00:00.000Z | 14 | 0 | 6523.41 | 0 |
-| After | 2026-12-11T00:00:00.000Z | 2026-12-25T00:00:00.000Z | 5 | 0 | 2283.64 | 0 |
+| After | 2026-12-11T00:00:00.000Z | 2026-12-25T00:00:00.000Z | 5 | 0 | 2297.89 | 0 |
 
 Follow share in the after-window: 652 of 790 producer runs (82.5%)
 
@@ -158,13 +158,13 @@ Fixed options:
 
 ## other
 
-Coverage: 2025 rows, 2026-11-27T16:56:36.000Z → 2026-12-15T22:52:49.000Z, 18.2 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2
+Coverage: 2027 rows, 2026-11-27T16:56:36.000Z → 2026-12-15T22:52:49.000Z, 18.2 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | IntelligentDesign | 52 | 0 | 0 | 80.35 | 13 | 0 | 0 | 0 | 0.000013837 | 0 | 1.71115e-7 | unset 52 | 39 | 8 |
 | learn | 326 | 0 | 1 | 402.27 | 31 | 0 | 0 | 285 | 0 | 0 | 0 | unset 326 | 9 | 31 |
-| sampler | 354 | 87 | 1 | 793.19 | 309 | 0 | 0 | 7 | 0 | 0 | 0 | unset 354 | 30 | 309 |
+| sampler | 356 | 87 | 1 | 807.43 | 309 | 0 | 0 | 7 | 0 | 0 | 0 | unset 356 | 32 | 309 |
 
 Fixed options:
 
@@ -179,7 +179,7 @@ Fixed options:
 
 ## rocket
 
-Coverage: 3271 rows, 2026-11-27T17:02:08.000Z → 2026-12-15T23:42:55.000Z, 18.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
+Coverage: 3278 rows, 2026-11-27T17:02:08.000Z → 2026-12-15T23:58:54.000Z, 18.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -190,7 +190,7 @@ Fixed options:
 
 | Option | Runs | Failed | Unfinished | Host-hours | Green outcomes |
 | --- | --- | --- | --- | --- | --- |
-| team | 364 | 3 | 1 | 426.73 | none 2, samples 345 |
+| team | 371 | 3 | 1 | 434.92 | none 2, samples 352 |
 
 ## sloth
 
