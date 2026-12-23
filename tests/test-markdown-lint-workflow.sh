@@ -101,6 +101,39 @@ else
     fail_test "Missing actions/setup-node step"
 fi
 
+# Test 7b: Node is pinned to an exact release at or above its line's patched
+# floor (Issue #226).
+NODE_PIN=$(run_yaml "
+import re
+FLOORS={22: (22,24,0), 24: (24,24,0), 26: (26,15,1)}
+steps=((wf.get('jobs') or {}).get('markdownlint') or {}).get('steps') or []
+pins=[str((s.get('with') or {}).get('node-version','')) for s in steps if 'actions/setup-node' in str(s.get('uses',''))]
+def patched(pin):
+    match=re.fullmatch(r'([0-9]+)[.]([0-9]+)[.]([0-9]+)', pin)
+    version=tuple(int(part) for part in match.groups()) if match else (0,)
+    return version[0] in FLOORS and version >= FLOORS[version[0]]
+print(pins[0] if len(pins) == 1 and patched(pins[0]) else 'rejected: %s' % pins)
+")
+case "$NODE_PIN" in
+    rejected:*) fail_test "node-version must be one exact patched release, $NODE_PIN" ;;
+    *) pass_test "Node is pinned to exact patched release $NODE_PIN" ;;
+esac
+
+# Test 7c: the step directly after setup-node asserts that pin, so nothing is
+# installed or linted on an unexpected Node (Issue #226).
+NODE_ASSERTION=$(run_yaml "
+steps=((wf.get('jobs') or {}).get('markdownlint') or {}).get('steps') or []
+after=[steps[i+1] for i, s in enumerate(steps[:-1]) if 'actions/setup-node' in str(s.get('uses',''))]
+print(after[0].get('run','') if after and not {'if','continue-on-error'} & set(after[0]) else '')
+")
+# shellcheck disable=SC2016 # the workflow holds this command unexpanded
+EXPECTED_ASSERTION='test "$(node --version)" = "v'"$NODE_PIN"'"'
+if [ "$NODE_ASSERTION" = "$EXPECTED_ASSERTION" ]; then
+    pass_test "The step after setup-node asserts the pinned Node"
+else
+    fail_test "The step after setup-node must run '$EXPECTED_ASSERTION', got '$NODE_ASSERTION'"
+fi
+
 # Test 8: install + run markdownlint-cli2 steps are present
 HAS_INSTALL=$(run_yaml "
 steps=((wf.get('jobs') or {}).get('markdownlint') or {}).get('steps') or []
