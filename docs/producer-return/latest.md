@@ -1,8 +1,8 @@
 # Producer return (producer-return-v1)
 
-Generated: 2026-12-23T19:55:29.000Z | GRQ version: 1.2.241 | Window: 28 days | Half-life: 7 days
+Generated: 2026-12-24T02:04:21.000Z | GRQ version: 1.2.243 | Window: 28 days | Half-life: 7 days
 
-Coverage: 17583 rows, 2026-11-27T16:56:36.000Z → 2026-12-23T18:38:57.000Z, 26.1 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
+Coverage: 17720 rows, 2026-11-27T16:56:36.000Z → 2026-12-24T01:07:23.000Z, 26.3 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
 
 Current corpus: 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97
 
@@ -12,8 +12,8 @@ Hand pools: elephant (ATO 1, Backprop 1, Forests 3, IntelligentDesign 1, Lamarck
 
 | Data sha | First row | Last row | Rows | Age (days) | Weight |
 | --- | --- | --- | --- | --- | --- |
-| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-12-13T14:17:31.000Z | 6006 | 10.23 | 0.362964 |
-| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-23T18:38:57.000Z | 4331 | 0.05 | 0.994751 |
+| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-11-27T17:02:08.000Z | 2026-12-13T14:17:31.000Z | 6006 | 10.49 | 0.353874 |
+| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-24T01:07:23.000Z | 4421 | 0.04 | 0.99609 |
 
 ## Pool weights
 
@@ -23,13 +23,13 @@ Derived: derived from decayed return: 6 competing producers share 90 at scale 10
 
 | Option | Hand | Hand at scale 10 | Derived |
 | --- | --- | --- | --- |
-| discovery | 1 | 10 | 5 |
+| discovery | 1 | 10 | 7 |
 | team | 0 | 0 | 0 |
 | learn | 0 | 0 | 0 |
 | IntelligentDesign | 1 | 10 | 8 |
 | Lamarck | 2 | 20 | 8 |
 | Backprop | 1 | 10 | 4 |
-| Forests | 3 | 30 | 58 |
+| Forests | 3 | 30 | 56 |
 | Ockham | 1 | 10 | 7 |
 | team-lamarck | 0 | 0 | 0 |
 | team-backprop | 0 | 0 | 0 |
@@ -68,9 +68,9 @@ Derived: derived from decayed return: 8 competing producers share 160 at scale 1
 | team-forests | 1 | 10 | 10 |
 | team-ockham | 1 | 10 | 10 |
 | IntelligentDesign | 1 | 10 | 8 |
-| Lamarck | 2 | 20 | 11 |
+| Lamarck | 2 | 20 | 12 |
 | Backprop | 1 | 10 | 6 |
-| Forests | 4 | 40 | 100 |
+| Forests | 4 | 40 | 99 |
 | Ockham | 1 | 10 | 17 |
 | industry | 1 | 10 | 10 |
 | location | 1 | 10 | 10 |
@@ -89,7 +89,7 @@ A final verdict is written once to `verdict-<class>.json` beside `latest.json` a
 
 ### elephant
 
-Follow: eligible: 25.959976851851852 days of ledger coverage, 20 dated history files with derived weights, verdict pending
+Follow: eligible: 26.29659722222222 days of ledger coverage, 21 dated history files with derived weights, verdict pending
 
 Verdict: pending (computed) — no elephant ledger row has pool_mode=follow yet
 
@@ -104,7 +104,7 @@ Follow share in the after-window: 0 of 0 producer runs (n/a)
 
 ### rocket
 
-Follow: eligible: 26.03553240740741 days of ledger coverage, 18 dated history files with derived weights, verdict pending
+Follow: eligible: 26.314467592592592 days of ledger coverage, 18 dated history files with derived weights, verdict pending
 
 Verdict: pending (computed) — no rocket ledger row has pool_mode=follow yet
 
@@ -119,52 +119,52 @@ Follow share in the after-window: 0 of 0 producer runs (n/a)
 
 ### sloth
 
-Follow: eligible: 26.06596064814815 days of ledger coverage, 20 dated history files with derived weights, verdict pending
+Follow: eligible: 26.33570601851852 days of ledger coverage, 21 dated history files with derived weights, verdict pending
 
-Verdict: pending (computed) — after-window incomplete: 12 of 14 whole days have elapsed since the switch day 2026-12-11
+Verdict: pending (computed) — after-window incomplete: 13 of 14 whole days have elapsed since the switch day 2026-12-11
 
 Switch: 2026-12-11T23:10:08.000Z
 
 | Window | Start | End | Days covered | Fleet gain | Fleet host-hours | Gain per host-hour |
 | --- | --- | --- | --- | --- | --- | --- |
 | Before | 2026-11-27T00:00:00.000Z | 2026-12-11T00:00:00.000Z | 14 | 0 | 6523.41 | 0 |
-| After | 2026-12-11T00:00:00.000Z | 2026-12-25T00:00:00.000Z | 13 | 0 | 5993.6 | 0 |
+| After | 2026-12-11T00:00:00.000Z | 2026-12-25T00:00:00.000Z | 14 | 0 | 6102.23 | 0 |
 
-Follow share in the after-window: 2028 of 2167 producer runs (93.6%)
+Follow share in the after-window: 2057 of 2196 producer runs (93.7%)
 
 ## elephant
 
-Coverage: 1734 rows, 2026-11-27T17:45:00.000Z → 2026-12-23T16:47:22.000Z, 26.0 days, hosts: GRQ-25, GRQ-3, Mac-Ultra-M2
+Coverage: 1751 rows, 2026-11-27T17:45:00.000Z → 2026-12-24T00:52:06.000Z, 26.3 days, hosts: GRQ-25, GRQ-3, Mac-Ultra-M2
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Paired | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Backprop | 132 | 0 | 0 | 78.87 | 0 | 0 | 0 | 0 | 93 | 0 | 0 | 0 | dry-run 129, unset 3 | 39 | 0 |
-| Forests | 348 | 1 | 1 | 304.33 | 118 | 113 | 0 | 0 | 226 | 0.00265181 | 0.0000122523 | 0.0000101842 | dry-run 336, unset 12 | 2 | 5 |
-| IntelligentDesign | 114 | 0 | 1 | 264.69 | 62 | 14 | 0 | 0 | 0 | 0.000242288 | 2.6718e-7 | 6.45203e-7 | dry-run 109, unset 5 | 51 | 48 |
-| Lamarck | 219 | 0 | 0 | 185.64 | 20 | 19 | 0 | 0 | 197 | 0.000112575 | 7.25929e-7 | 6.54657e-7 | dry-run 208, unset 11 | 2 | 1 |
-| Ockham | 99 | 0 | 1 | 79.64 | 14 | 13 | 0 | 0 | 83 | 0.0000361716 | 6.06968e-7 | 5.15143e-7 | dry-run 94, unset 5 | 1 | 1 |
-| discovery | 118 | 0 | 0 | 91.13 | 2 | 1 | 0 | 49 | 0 | 7.48925e-7 | 5.45897e-8 | 2.66907e-8 | dry-run 108, unset 10 | 67 | 1 |
+| Backprop | 134 | 0 | 0 | 80.28 | 0 | 0 | 0 | 0 | 94 | 0 | 0 | 0 | dry-run 131, unset 3 | 40 | 0 |
+| Forests | 351 | 1 | 1 | 307.00 | 118 | 113 | 0 | 0 | 229 | 0.00265181 | 0.0000119915 | 0.000010076 | dry-run 339, unset 12 | 2 | 5 |
+| IntelligentDesign | 115 | 0 | 1 | 267.76 | 62 | 14 | 0 | 0 | 0 | 0.000242288 | 2.59932e-7 | 6.27002e-7 | dry-run 110, unset 5 | 52 | 48 |
+| Lamarck | 222 | 0 | 0 | 188.42 | 20 | 19 | 0 | 0 | 200 | 0.000112575 | 6.99001e-7 | 6.40042e-7 | dry-run 211, unset 11 | 2 | 1 |
+| Ockham | 100 | 0 | 1 | 80.65 | 15 | 14 | 0 | 0 | 83 | 0.0000361822 | 5.87547e-7 | 5.0626e-7 | dry-run 95, unset 5 | 1 | 1 |
+| discovery | 120 | 0 | 0 | 95.76 | 3 | 2 | 1 | 49 | 0 | 0.0000141068 | 7.68833e-7 | 4.366e-7 | dry-run 110, unset 10 | 67 | 1 |
 
 Fixed options:
 
 | Option | Runs | Failed | Unfinished | Host-hours | Green outcomes |
 | --- | --- | --- | --- | --- | --- |
-| ATO | 111 | 99 | 0 | 14.17 |  |
+| ATO | 114 | 99 | 0 | 14.72 |  |
 | actualsValidation | 108 | 49 | 0 | 8.44 |  |
-| fxDaily | 120 | 0 | 0 | 6.17 |  |
-| quality | 113 | 18 | 1 | 104.88 | none 26 |
+| fxDaily | 121 | 0 | 0 | 6.43 |  |
+| quality | 114 | 18 | 1 | 104.89 | none 26 |
 | snapshot | 124 | 0 | 0 | 32.01 | none 63, samples 2, skipped 59 |
 | validation | 128 | 0 | 2 | 673.59 |  |
 
 ## other
 
-Coverage: 3069 rows, 2026-11-27T16:56:36.000Z → 2026-12-23T18:25:14.000Z, 26.1 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
+Coverage: 3088 rows, 2026-11-27T16:56:36.000Z → 2026-12-23T23:19:52.000Z, 26.3 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Paired | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| IntelligentDesign | 72 | 1 | 0 | 106.55 | 18 | 5 | 0 | 0 | 0 | 0.000013837 | 0 | 8.90162e-8 | unset 72 | 53 | 13 |
-| learn | 463 | 0 | 1 | 580.35 | 44 | 0 | 0 | 0 | 409 | 0 | 0 | 0 | unset 463 | 9 | 44 |
-| sampler | 663 | 277 | 1 | 1126.31 | 420 | 31 | 0 | 0 | 11 | 1.22004e-8 | 2.96396e-11 | 1.81762e-11 | unset 663 | 42 | 389 |
+| IntelligentDesign | 72 | 1 | 0 | 106.55 | 18 | 5 | 0 | 0 | 0 | 0.000013837 | 0 | 8.78385e-8 | unset 72 | 53 | 13 |
+| learn | 467 | 0 | 1 | 588.72 | 44 | 0 | 0 | 0 | 413 | 0 | 0 | 0 | unset 467 | 9 | 44 |
+| sampler | 668 | 277 | 1 | 1134.16 | 425 | 36 | 0 | 0 | 11 | 1.25964e-8 | 3.00291e-11 | 1.87381e-11 | unset 668 | 42 | 389 |
 
 Fixed options:
 
@@ -174,53 +174,53 @@ Fixed options:
 | easy | 801 | 9 | 0 | 1187.63 |  |
 | industry | 82 | 8 | 0 | 46.64 |  |
 | location | 68 | 13 | 0 | 35.66 |  |
-| scorer | 833 | 614 | 2 | 607.27 |  |
-| worldUncertaintyIndex | 79 | 0 | 0 | 0.35 |  |
+| scorer | 841 | 614 | 2 | 615.99 |  |
+| worldUncertaintyIndex | 81 | 0 | 0 | 0.37 |  |
 
 ## rocket
 
-Coverage: 4728 rows, 2026-11-27T17:02:08.000Z → 2026-12-23T17:53:18.000Z, 26.0 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
+Coverage: 4775 rows, 2026-11-27T17:02:08.000Z → 2026-12-24T00:34:58.000Z, 26.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Paired | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| learn | 1185 | 0 | 4 | 1720.19 | 33 | 0 | 0 | 0 | 1122 | 0 | 0 | 0 | dry-run 1130, fallback-no-table 1, unset 54 | 25 | 33 |
-| sampler | 3018 | 102 | 13 | 3833.25 | 2880 | 133 | 0 | 0 | 35 | 0.0000184785 | 1.26417e-8 | 7.94683e-9 | dry-run 2831, fallback-no-table 2, unset 185 | 87 | 2747 |
+| learn | 1196 | 0 | 4 | 1736.52 | 33 | 0 | 0 | 0 | 1133 | 0 | 0 | 0 | dry-run 1141, fallback-no-table 1, unset 54 | 25 | 33 |
+| sampler | 3047 | 102 | 13 | 3868.72 | 2909 | 161 | 0 | 0 | 35 | 0.0000201586 | 1.34644e-8 | 8.62269e-9 | dry-run 2860, fallback-no-table 2, unset 185 | 87 | 2748 |
 
 Fixed options:
 
 | Option | Runs | Failed | Unfinished | Host-hours | Green outcomes |
 | --- | --- | --- | --- | --- | --- |
-| team | 525 | 3 | 1 | 614.52 | none 2, samples 506 |
+| team | 532 | 3 | 1 | 622.79 | none 2, samples 513 |
 
 ## sloth
 
-Coverage: 8052 rows, 2026-11-27T17:03:58.000Z → 2026-12-23T18:38:57.000Z, 26.1 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
+Coverage: 8106 rows, 2026-11-27T17:03:58.000Z → 2026-12-24T01:07:23.000Z, 26.3 days, hosts: GRQ-10, GRQ-13, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Paired | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Backprop | 204 | 0 | 0 | 110.93 | 0 | 0 | 0 | 0 | 168 | 0 | 0 | 0 | dry-run 15, fallback-ineligible 100, follow 79, unset 10 | 36 | 0 |
-| Forests | 1900 | 0 | 5 | 1643.43 | 704 | 669 | 0 | 0 | 1185 | 0.0145136 | 0.0000098634 | 0.00000935652 | dry-run 58, fallback-ineligible 467, follow 1306, unset 69 | 6 | 35 |
-| IntelligentDesign | 233 | 0 | 1 | 506.86 | 79 | 34 | 0 | 0 | 0 | 0.0000907564 | 2.33271e-7 | 2.00849e-7 | dry-run 13, fallback-ineligible 112, fallback-no-table 1, follow 97, unset 10 | 153 | 45 |
-| Lamarck | 411 | 0 | 0 | 356.69 | 26 | 26 | 0 | 0 | 378 | 0.000229436 | 3.90368e-7 | 5.53811e-7 | dry-run 34, fallback-ineligible 190, follow 158, unset 29 | 7 | 0 |
-| Ockham | 361 | 0 | 2 | 302.36 | 111 | 106 | 0 | 0 | 247 | 0.000339057 | 9.87394e-7 | 0.0000010605 | dry-run 14, fallback-ineligible 106, follow 226, unset 15 | 1 | 5 |
-| discovery | 231 | 0 | 0 | 180.56 | 1 | 1 | 0 | 90 | 0 | 3.40117e-7 | 1.96739e-8 | 6.97325e-9 | dry-run 12, fallback-ineligible 113, follow 91, unset 15 | 140 | 0 |
+| Backprop | 207 | 0 | 0 | 112.60 | 0 | 0 | 0 | 0 | 171 | 0 | 0 | 0 | dry-run 15, fallback-ineligible 100, follow 82, unset 10 | 36 | 0 |
+| Forests | 1918 | 0 | 5 | 1657.79 | 704 | 669 | 0 | 0 | 1203 | 0.0145136 | 0.00000971971 | 0.00000925764 | dry-run 58, fallback-ineligible 467, follow 1324, unset 69 | 6 | 35 |
+| IntelligentDesign | 235 | 0 | 1 | 510.37 | 79 | 34 | 0 | 0 | 0 | 0.0000907564 | 2.29049e-7 | 1.99077e-7 | dry-run 13, fallback-ineligible 112, fallback-no-table 1, follow 99, unset 10 | 155 | 45 |
+| Lamarck | 413 | 0 | 0 | 358.40 | 27 | 27 | 0 | 0 | 379 | 0.000231822 | 4.05465e-7 | 5.58574e-7 | dry-run 34, fallback-ineligible 190, follow 160, unset 29 | 7 | 0 |
+| Ockham | 364 | 0 | 2 | 304.91 | 113 | 108 | 0 | 0 | 248 | 0.000339076 | 9.71283e-7 | 0.00000104631 | dry-run 14, fallback-ineligible 106, follow 229, unset 15 | 1 | 5 |
+| discovery | 231 | 0 | 0 | 180.56 | 1 | 1 | 0 | 90 | 0 | 3.40117e-7 | 1.96739e-8 | 7.09395e-9 | dry-run 12, fallback-ineligible 113, follow 91, unset 15 | 140 | 0 |
 | discoveryReplay | 80 | 0 | 0 | 7.91 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | dry-run 14, fallback-ineligible 55, follow 1, unset 10 | 79 | 0 |
-| sampler | 765 | 18 | 4 | 1037.34 | 701 | 10 | 0 | 0 | 25 | 0 | 0 | 0 | dry-run 67, fallback-ineligible 558, follow 70, unset 70 | 34 | 691 |
+| sampler | 766 | 18 | 4 | 1038.59 | 702 | 11 | 0 | 0 | 25 | 0.00000540676 | 6.89349e-8 | 1.28984e-8 | dry-run 67, fallback-ineligible 558, follow 71, unset 70 | 34 | 691 |
 
 Fixed options:
 
 | Option | Runs | Failed | Unfinished | Host-hours | Green outcomes |
 | --- | --- | --- | --- | --- | --- |
-| IntelligentDesignFX | 289 | 0 | 1 | 56.69 |  |
-| exchange | 241 | 0 | 1 | 80.50 |  |
+| IntelligentDesignFX | 291 | 0 | 1 | 57.03 |  |
+| exchange | 245 | 0 | 1 | 82.38 |  |
 | fx | 251 | 0 | 0 | 85.41 |  |
-| industry | 263 | 0 | 0 | 168.15 |  |
+| industry | 266 | 0 | 0 | 170.02 |  |
 | location | 292 | 1 | 1 | 189.37 |  |
-| team | 772 | 2 | 3 | 900.97 | none 12, samples 728 |
-| team-ID | 242 | 0 | 0 | 170.68 |  |
-| team-backprop | 251 | 0 | 0 | 43.32 |  |
-| team-discovery | 242 | 0 | 0 | 95.96 | none 133 |
-| team-forests | 269 | 0 | 0 | 1.13 |  |
+| team | 781 | 2 | 3 | 911.62 | none 12, samples 737 |
+| team-ID | 244 | 0 | 0 | 172.14 |  |
+| team-backprop | 252 | 0 | 0 | 43.52 |  |
+| team-discovery | 243 | 0 | 0 | 96.36 | none 134 |
+| team-forests | 270 | 0 | 0 | 1.14 |  |
 | team-lamarck | 241 | 4 | 1 | 189.48 |  |
-| team-ockham | 254 | 0 | 0 | 1.07 |  |
-| team-terminal | 260 | 0 | 0 | 16.14 | samples 217 |
+| team-ockham | 255 | 0 | 0 | 1.08 |  |
+| team-terminal | 261 | 0 | 0 | 16.21 | samples 218 |
