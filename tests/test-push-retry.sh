@@ -38,6 +38,13 @@ fail_test() {
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 
+# The fixture repos and commit_and_push both commit, and a CI runner has no
+# Git identity, so supply one instead of relying on the host's.
+export GIT_AUTHOR_NAME="Test"
+export GIT_AUTHOR_EMAIL="test@example.com"
+export GIT_COMMITTER_NAME="Test"
+export GIT_COMMITTER_EMAIL="test@example.com"
+
 # Set up a fake git repo with a remote so commit_and_push runs
 setup_fake_repo() {
     local dir="$1"

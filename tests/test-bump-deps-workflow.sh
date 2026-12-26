@@ -173,6 +173,26 @@ else
     fail_test "no SHA-pinned third-party actions found"
 fi
 
+# Test 15: Deno is installed before bump-deps.sh. Its audit gate runs
+# quality.sh, whose JS-backed tests fail on a runner without Deno, so the bump
+# never got as far as opening a PR.
+if python3 - "$WORKFLOW_FILE" <<'PY' 2>/dev/null
+import sys, yaml
+wf = yaml.safe_load(open(sys.argv[1]))
+steps = [s for j in wf['jobs'].values() for s in j.get('steps', [])]
+def first(pred):
+    return next((i for i, s in enumerate(steps) if pred(s)), None)
+deno = first(lambda s: 'denoland/setup-deno@' in s.get('uses', '')
+             or ('sha256sum -c' in s.get('run', '') and '/deno' in s.get('run', '')))
+bump = first(lambda s: './bump-deps.sh' in s.get('run', ''))
+sys.exit(0 if deno is not None and bump is not None and deno < bump else 1)
+PY
+then
+    pass_test "Deno is installed, checksum-verified, before bump-deps.sh runs"
+else
+    fail_test "Deno must be installed before bump-deps.sh, or its quality gate cannot pass"
+fi
+
 echo ""
 echo "Results: $PASS_COUNT passed, $FAIL_COUNT failed"
 

@@ -36,4 +36,8 @@ jobs:
             | tar -xz gitleaks
           sudo mv gitleaks /usr/local/bin/gitleaks
       - name: Run Gitleaks
-        run: gitleaks detect --source . --log-opts="origin/${{ github.base_ref }}..HEAD" --verbose --redact
+        # The branch name reaches the shell as an environment variable, never
+        # as text pasted into the script, so a crafted name cannot run commands.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: gitleaks detect --source . --log-opts="origin/${BASE_REF}..HEAD" --verbose --redact
