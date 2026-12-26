@@ -46,6 +46,26 @@ jobs:
           fi
           jq --version
 
+      # bump-deps.sh runs ./quality.sh, and half of its tests need Deno, which
+      # the runner image does not carry. Deno's own npm release is downloaded
+      # at a pinned version and verified against a committed SHA-256, so no
+      # further third-party action has to be allowed for this repository.
+      - name: Install Deno (pinned, checksum-verified)
+        env:
+          DENO_VERSION: "2.9.9"
+          DENO_SHA256: "daa591a2d98774954d623198bbd0372da46403e91fe223461e8ab0ac649817c6"
+        run: |
+          set -euo pipefail
+          tarball="${RUNNER_TEMP}/deno.tgz"
+          curl -fsSL --retry 3 -o "$tarball" \
+            "https://registry.npmjs.org/@deno/linux-x64-glibc/-/linux-x64-glibc-${DENO_VERSION}.tgz"
+          echo "${DENO_SHA256}  ${tarball}" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$tarball" -C "${RUNNER_TEMP}" package/deno
+          install -m 0755 "${RUNNER_TEMP}/package/deno" "$HOME/.local/bin/deno"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/deno" --version
+
       - name: Run bump-deps.sh
         id: bump
         # A rejected bump fails this step so a human notices. An
