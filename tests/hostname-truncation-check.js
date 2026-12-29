@@ -50,7 +50,8 @@ function resolved(candidates) {
 // The hostname text run, however the template spells it.
 const HOSTNAME_TOKEN = /\$\{\s*(?:safeHostname|escapeHtml\(\s*hostname\s*\))\s*\}/;
 
-const attr = (tag, name) => tag.match(new RegExp(`${name}="([^"]*)"`))?.[1] ?? null;
+const ATTR_PATTERNS = { class: /class="([^"]*)"/, title: /title="([^"]*)"/ };
+const attr = (tag, name) => tag.match(ATTR_PATTERNS[name])?.[1] ?? null;
 const classesOf = (tag) => (attr(tag, "class") ?? "").split(/\s+/).filter(Boolean);
 
 // Walk the header's inner markup and return the innermost element open at the
