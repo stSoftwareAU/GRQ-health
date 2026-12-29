@@ -6,8 +6,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #29: Log line classification"
 echo "============================================="
@@ -34,7 +33,7 @@ check_result() {
 # Extract the processLogContent function from log-viewer.html
 # We extract just the classification logic and adapt it for testing
 # by creating a classifyLine function that returns the CSS class.
-OUTPUT=$("$DENO" run - <<'DENO_SCRIPT'
+OUTPUT=$("$RUN_JS" - <<'JS_SCRIPT'
 // Extract classification logic matching log-viewer.html processLogContent
 // This must mirror the actual function to test real behaviour
 function classifyLine(line) {
@@ -279,7 +278,7 @@ function classifyLine(line) {
         console.log("TEST_RESULT:ls-total-line:FAIL:expected normal, got " + cls);
     }
 }
-DENO_SCRIPT
+JS_SCRIPT
 )
 
 while IFS= read -r line; do

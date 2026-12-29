@@ -28,8 +28,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLES_CSS="$ROOT_DIR/docs/styles.css"
 CHECKER="$SCRIPT_DIR/dark-mode-table-check.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issues #165/#170/#171: dark mode surface colours"
 echo "==========================================="
@@ -53,13 +52,9 @@ check_result() {
     fi
 }
 
-if [ ! -x "$DENO" ]; then
-    echo "  FAIL: deno not found at $DENO — cannot verify dark mode colours"
-    exit 1
-fi
 
 # Fail loud if the checker itself blows up rather than reporting zero results.
-if ! OUTPUT="$("$DENO" run --allow-read="$STYLES_CSS" "$CHECKER" "$STYLES_CSS" < /dev/null)"; then
+if ! OUTPUT="$("$RUN_JS" "$CHECKER" "$STYLES_CSS" < /dev/null)"; then
     echo "  FAIL: dark-mode-table-check.js exited non-zero"
     echo "$OUTPUT"
     exit 1

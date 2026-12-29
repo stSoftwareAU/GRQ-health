@@ -870,10 +870,22 @@ All tests must be **"what" tests** — they check **what** the code produces, no
 
 ### Writing JS Tests
 
-The project uses `deno` to run pure functions extracted from `docs/dashboard.js`.
-Tests locate the binary via `tests/find-deno.sh`: an explicit `$DENO` first, then
-`deno` on `PATH`, then the installer default `$HOME/.deno/bin/deno`. If none
-resolve, the test fails immediately with a message saying so.
+JavaScript checks run in a pinned headless Chromium, started by
+`tests/run-js.py`, which uses only the Python standard library. Its header
+documents what a check can use. It takes the browser from `$CHROMIUM_PATH` when
+that is set, and otherwise uses the copy that this command installs into your
+cache, verified against a committed SHA-256:
+
+```bash
+./helpers/install-chromium.sh
+```
+
+Without either, a JavaScript check fails and says so. To raise the browser
+version, change the version and its SHA-256 together in that script;
+`bump-deps.sh` does not touch them.
+
+`tests/extract-functions.sh` runs pure functions extracted from
+`docs/dashboard.js`:
 
 ```bash
 source tests/extract-functions.sh

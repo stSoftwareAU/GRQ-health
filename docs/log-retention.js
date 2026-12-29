@@ -2,7 +2,7 @@
 // Twin of GRQ_LOG_RETENTION_SECS in helpers/log-retention.sh; keep the two in step.
 //
 // Classic script (no ES module syntax) so the log viewer can load it with a
-// plain <script> tag. Also loadable from Node/Deno through `module.exports`.
+// plain <script> tag. Also loadable outside a page through `module.exports`.
 (function (root) {
     const LOG_RETENTION_SECONDS = 7 * 24 * 60 * 60;
 

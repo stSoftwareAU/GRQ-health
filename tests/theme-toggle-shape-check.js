@@ -19,7 +19,7 @@
 // controller really applies, and fails on any toggle rule keyed off a class
 // that is never applied (dead CSS, e.g. the removed `.theme-toggle-btn.active`).
 //
-// Usage: deno run --allow-read=<docs dir> theme-toggle-shape-check.js <docs-dir>
+// Usage: tests/run-js.py theme-toggle-shape-check.js <docs-dir>
 // Prints TEST_RESULT:<name>:<PASS|FAIL>:<detail> lines for the shell harness.
 
 import {
@@ -35,10 +35,10 @@ import {
     stripComments,
 } from "./css-colour-lib.js";
 
-const docsDir = Deno.args[0];
+const docsDir = runner.args[0];
 if (!docsDir) {
     console.error("usage: theme-toggle-shape-check.js <docs-dir>");
-    Deno.exit(2);
+    runner.exit(2);
 }
 
 // The button is 38px across, so anything at or above half that rounds it fully.
@@ -214,7 +214,7 @@ async function collectAppliedClasses(themeJsPath, withPlaceholder) {
     for (const [name, value] of Object.entries(globals)) globalThis[name] = value;
     try {
         // Cache-bust so both placeholder scenarios genuinely re-execute.
-        await import(`${themeJsPath}#${withPlaceholder ? "header" : "floating"}`);
+        await import(`${themeJsPath}?${withPlaceholder ? "header" : "floating"}`);
         const container = withPlaceholder ? placeholder : body.children[0];
         const record = () => {
             container.classes.forEach((c) => applied.add(c));
@@ -234,8 +234,8 @@ async function collectAppliedClasses(themeJsPath, withPlaceholder) {
 
 // --- Checks ----------------------------------------------------------------
 
-const styles = stripComments(await Deno.readTextFile(`${docsDir}/styles.css`));
-const theme = stripComments(await Deno.readTextFile(`${docsDir}/theme.css`));
+const styles = stripComments(await runner.readText(`${docsDir}/styles.css`));
+const theme = stripComments(await runner.readText(`${docsDir}/theme.css`));
 // index.html loads styles.css first, then theme.css.
 const SHEETS = [styles, theme];
 
@@ -293,7 +293,7 @@ for (const { name, pageVar } of THEMES) {
 }
 
 // 3. No toggle rule may key off a class the controller never applies.
-const themeJsPath = new URL(`file://${await Deno.realPath(`${docsDir}/theme.js`)}`).href;
+const themeJsPath = runner.fileUrl(`${docsDir}/theme.js`);
 const appliedClasses = new Set([
     ...(await collectAppliedClasses(themeJsPath, true)),
     ...(await collectAppliedClasses(themeJsPath, false)),

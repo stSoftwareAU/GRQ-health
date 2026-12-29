@@ -8,8 +8,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 THEME_JS="$ROOT_DIR/docs/theme.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #161: light/dark/auto theme toggle"
 echo "================================================"
@@ -28,9 +27,10 @@ fail_test() {
     FAIL_COUNT=$((FAIL_COUNT + 1))
 }
 
-# --- Pure function behaviour via Deno -------------------------------------
+# --- Pure function behaviour via tests/run-js.py --------------------------
 # theme.js guards its DOM code behind `typeof document === 'undefined'`, so it
-# loads cleanly under Deno and exposes the pure helpers on globalThis.GRQTheme.
+# loads without a DOM, in the runner's Web Worker, and exposes the pure helpers
+# on globalThis.GRQTheme.
 OUTPUT=$(printf '%s\n%s\n' "$(cat "$THEME_JS")" '
 const { sanitiseThemeMode, resolveTheme, nextThemeMode } = globalThis.GRQTheme;
 
@@ -93,7 +93,7 @@ const { sanitiseThemeMode, resolveTheme, nextThemeMode } = globalThis.GRQTheme;
                nextThemeMode(undefined) === "light";
     console.log("TEST_RESULT:next-invalid:" + (ok ? "PASS" : "FAIL") + ":invalid current mode advances to light");
 }
-' | "$DENO" run -)
+' | "$RUN_JS" -)
 
 while IFS= read -r line; do
     case "$line" in

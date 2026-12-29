@@ -2,7 +2,7 @@
 // applies to surfaces in docs/styles.css and reports WCAG luminance/contrast
 // results. Covers Bootstrap tables (Issue #165), the "Off the Grid" MIA host
 // card (Issue #170) and the .mobile / .outdated-macos host cards (Issue #171).
-// Usage: deno run --allow-read=<css> dark-mode-table-check.js <path-to-css>
+// Usage: tests/run-js.py dark-mode-table-check.js <path-to-css>
 // Prints TEST_RESULT:<name>:<PASS|FAIL>:<detail> lines for the shell harness.
 
 // The CSS parsing and colour maths live in tests/css-colour-lib.js so the
@@ -20,12 +20,12 @@ import {
     stripComments,
 } from "./css-colour-lib.js";
 
-const cssPath = Deno.args[0];
+const cssPath = runner.args[0];
 if (!cssPath) {
     console.error("usage: dark-mode-table-check.js <path-to-styles.css>");
-    Deno.exit(2);
+    runner.exit(2);
 }
-const css = stripComments(await Deno.readTextFile(cssPath));
+const css = stripComments(await runner.readText(cssPath));
 
 const ruleBody = (selector) => ruleBodyIn(css, selector);
 
@@ -205,7 +205,7 @@ report(
         : 'no [data-theme="dark"] .table rule — Bootstrap\'s white --bs-table-bg wins',
 );
 
-if (tableBody === null) Deno.exit(0);
+if (tableBody === null) runner.exit(0);
 
 const table = declarations(tableBody);
 

@@ -7,13 +7,13 @@
 // asserts on the data it returns — the merge precedence, the migration
 // fallbacks, and that a hostile manifest entry is never fetched.
 //
-// Usage: deno run --allow-read=<docs dir> host-status-load-check.js <docs-dir>
+// Usage: tests/run-js.py host-status-load-check.js <docs-dir>
 // Prints TEST_RESULT:<name>:<PASS|FAIL>:<detail> lines for the shell harness.
 
-const docsDir = Deno.args[0];
+const docsDir = runner.args[0];
 if (!docsDir) {
     console.error("usage: host-status-load-check.js <docs-dir>");
-    Deno.exit(2);
+    runner.exit(2);
 }
 
 function report(name, ok, detail) {
@@ -23,14 +23,14 @@ function report(name, ok, detail) {
 // Load the real browser script into an isolated scope. The file attaches its
 // API to `self`, so a parameter of that name captures it without touching the
 // test's own globals.
-const source = await Deno.readTextFile(`${docsDir}/host-status.js`);
+const source = await runner.readText(`${docsDir}/host-status.js`);
 const scope = {};
 new Function("self", source)(scope);
 const api = scope.GRQHostStatus;
 
 if (!api || typeof api.loadHostStatus !== "function") {
     report("module-api", false, "docs/host-status.js did not export loadHostStatus on self.GRQHostStatus");
-    Deno.exit(1);
+    runner.exit(1);
 }
 
 // Build a stub fetch over a { path: body } map. `null` means 404.

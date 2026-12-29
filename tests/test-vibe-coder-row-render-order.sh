@@ -18,8 +18,7 @@ DASHBOARD_JS="$SCRIPT_DIR/../docs/dashboard.js"
 # Issue #213: index.html loads host-status.js before dashboard.js, so the
 # sandbox has to provide the same loader the page does.
 HOST_STATUS_JS="$SCRIPT_DIR/../docs/host-status.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #212: host records are in place before the repo rows render"
 echo "========================================================================"
@@ -34,7 +33,7 @@ fail_test() { echo "  FAIL: $1"; FAIL_COUNT=$((FAIL_COUNT + 1)); }
 run_case() {
     local test_name="$1" js_code="$2"
     local output result detail
-    output=$(printf '%s' "$js_code" | "$DENO" run --allow-read="$DASHBOARD_JS,$HOST_STATUS_JS" - "$DASHBOARD_JS" "$HOST_STATUS_JS" 2>&1) || true
+    output=$(printf '%s' "$js_code" | "$RUN_JS" - "$DASHBOARD_JS" "$HOST_STATUS_JS" 2>&1) || true
     result=$(echo "$output" | grep "^TEST_RESULT:${test_name}:" | head -1)
     detail=$(echo "$result" | cut -d: -f4-)
     if [[ "$result" == *":PASS:"* ]]; then
@@ -49,8 +48,8 @@ run_case() {
 # loadData), stub the browser surface it touches at import time, then stub the
 # renderer so each test can observe what it was given.
 HARNESS=$(cat <<'HARNESS_EOF'
-const source = await Deno.readTextFile(Deno.args[0]);
-const loaderSource = await Deno.readTextFile(Deno.args[1]);
+const source = await runner.readText(runner.args[0]);
+const loaderSource = await runner.readText(runner.args[1]);
 
 // Issue #213: the dashboard reads its health data through the global that
 // host-status.js publishes. Build that global from the real loader rather than

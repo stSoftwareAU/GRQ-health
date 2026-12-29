@@ -9,8 +9,7 @@ STYLES_CSS="$SCRIPT_DIR/../docs/styles.css"
 DASHBOARD_JS_PATH="$SCRIPT_DIR/../docs/dashboard.js"
 TRUNCATION_CHECKER="$SCRIPT_DIR/hostname-truncation-check.js"
 TRUNCATION_FIXTURES="$SCRIPT_DIR/fixtures/hostname-truncation"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #17: Status badge overflow fix"
 echo "============================================="
@@ -82,7 +81,7 @@ TRUNCATION_OUTPUT=""
 
 run_truncation_checker() {
     local css="$1" js="$2"
-    if ! TRUNCATION_OUTPUT="$("$DENO" run --allow-read "$TRUNCATION_CHECKER" "$css" "$js" < /dev/null 2>&1)"; then
+    if ! TRUNCATION_OUTPUT="$("$RUN_JS" "$TRUNCATION_CHECKER" "$css" "$js" < /dev/null 2>&1)"; then
         echo "$TRUNCATION_OUTPUT"
         return 1
     fi
@@ -115,10 +114,6 @@ expect_truncation_verdict() {
 }
 
 echo "Test 6: Checking that the hostname truncates instead of wrapping (Issue #174)..."
-if [ ! -x "$DENO" ]; then
-    echo "  FAIL: deno not found at $DENO — cannot verify hostname truncation"
-    exit 1
-fi
 
 if ! run_truncation_checker "$STYLES_CSS" "$DASHBOARD_JS_PATH"; then
     echo "  FAIL: hostname-truncation-check.js failed on docs/styles.css + docs/dashboard.js"
