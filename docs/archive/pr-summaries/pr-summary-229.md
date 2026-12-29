@@ -149,7 +149,7 @@ The review-fix checks below record the new run separately.
 - Added `tests/test-server.sh`: entry pages, content types, `HEAD`, caching, refused paths and a bad port.
 - Edited `tests/test-bump-deps-workflow.sh`, test 15: Chromium, not Deno, must be installed before `bump-deps.sh`, with two broken workflows as controls. The checksum it used to look for is now proved by `tests/test-install-chromium.sh`.
 - Edited `tests/test-log-viewer-retention.sh`: the body comes back on stdout instead of through a file, still compared byte for byte.
-- Edited the other Deno-run suites and their `tests/*-check.js` files only in how the JavaScript is started. All 37 gave the same verdicts as under Deno.
+- Edited the other Deno-run suites and their `tests/*-check.js` files in how the JavaScript is started; the PR #230 review fix also scoped HOME to individual `scan_log_errors` calls in `tests/test-memory-monitor-exclusion.sh`, as detailed below. Before that HOME fix, all 37 gave the same verdicts as under Deno.
 - Deleted `tests/test-deno-path-resolution.sh` with the `tests/find-deno.sh` it tested; finding the browser is covered by `tests/test-run-js.sh`.
 - Earlier `./quality.sh` with no `deno` on `PATH`: failed here for the push-guard reason above; this predates the HOME fix.
 - Not run: the real browser download, `.github/workflows/bump-deps.yml` on a GitHub runner, and anything on macOS.
