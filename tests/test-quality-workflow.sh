@@ -4,7 +4,7 @@
 #
 # Runs the workflow's own steps in a sandbox where quality.sh and the browser
 # installer are stubs, and asserts on what ran and whether the job passed. Each
-# control breaks one rule and must be refused for that rule alone.
+# control breaks one thing and must be refused for exactly the reasons listed.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,13 +57,16 @@ def problems(workflow):
         found.append("it must only read the repository")
     (job,) = workflow["jobs"].values()
     steps = job["steps"]
-    # Anything else (an `if`, an `env`, `continue-on-error`) could let the job
-    # pass in a way run_job does not see.
-    unknown = set(job) - {"runs-on", "timeout-minutes", "steps"}
+    if job["runs-on"] != "ubuntu-latest":
+        found.append("it must run on a GitHub-hosted runner")
+    # Anything else (an `if`, an `env`, `defaults`, `continue-on-error`) could
+    # let the job pass in a way run_job does not see.
+    unknown = set(workflow) - {"name", True, "concurrency", "permissions", "jobs"}
+    unknown |= set(job) - {"runs-on", "timeout-minutes", "steps"}
     for step in steps:
         unknown |= set(step) - {"name", "uses", "with", "run"}
     if unknown:
-        found.append(f"this test cannot judge {sorted(unknown)}")
+        found.append(f"this test cannot judge {sorted(map(str, unknown))}")
     actions = [step for step in steps if "uses" in step]
     if not all(re.fullmatch(r"[^@]+@[0-9a-f]{40}", step["uses"]) for step in actions):
         found.append("every action must be pinned to a commit")
@@ -120,6 +123,15 @@ def moving_tag(workflow, steps):
     steps[0]["uses"] = "actions/checkout@v7"
 
 
+def another_shell(workflow, steps):
+    workflow["defaults"] = {"run": {"shell": "true {0}"}}
+
+
+def own_machine(workflow, steps):
+    (job,) = workflow["jobs"].values()
+    job["runs-on"] = "self-hosted"
+
+
 path = Path(sys.argv[1])
 if not path.is_file():
     sys.exit(f"  FAIL: {path.name} is missing")
@@ -138,6 +150,8 @@ for name, change, expected in (
     ("control: write access", write_access, ["it must only read the repository"]),
     ("control: credentials kept", credentials_kept, ["the checkout must leave no credential behind"]),
     ("control: moving tag", moving_tag, ["every action must be pinned to a commit"]),
+    ("control: another shell", another_shell, ["this test cannot judge ['defaults']"]),
+    ("control: our own machine", own_machine, ["it must run on a GitHub-hosted runner"]),
 ):
     workflow = copy.deepcopy(real)
     if change:
