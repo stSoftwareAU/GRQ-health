@@ -1,8 +1,8 @@
 # Producer return (producer-return-v1)
 
-Generated: 2026-12-29T02:40:38.000Z | GRQ version: 1.2.304 | Window: 28 days | Half-life: 7 days
+Generated: 2026-12-29T02:41:30.000Z | GRQ version: 1.2.304 | Window: 28 days | Half-life: 7 days
 
-Coverage: 19401 rows, 2026-12-01T02:44:37.000Z → 2026-12-29T02:34:23.000Z, 28.0 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
+Coverage: 19407 rows, 2026-12-01T02:44:37.000Z → 2026-12-29T02:34:23.000Z, 28.0 days, hosts: GRQ-10, GRQ-11, GRQ-12, GRQ-13, GRQ-16, GRQ-18, GRQ-19, GRQ-21, GRQ-22, GRQ-24, GRQ-25, GRQ-26, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
 
 Current corpus: 40204c1185477f77634e7bb98b9ede2be67287ea5b2c31c179d662ab0e4d1056
 
@@ -12,10 +12,10 @@ Hand pools: elephant (ATO 1, Backprop 1, Forests 3, IntelligentDesign 1, Lamarck
 
 | Data sha | First row | Last row | Rows | Age (days) | Weight |
 | --- | --- | --- | --- | --- | --- |
-| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-12-01T02:44:37.000Z | 2026-12-13T14:17:31.000Z | 4724 | 15.52 | 0.215151 |
-| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-25T01:35:56.000Z | 4973 | 4.04 | 0.669963 |
-| 81c564b2b08f5e48ce61c079c223b8e35b705cd73241d47957a417789762d760 | 2026-12-25T00:12:12.000Z | 2026-12-25T20:37:58.000Z | 377 | 3.25 | 0.724697 |
-| 40204c1185477f77634e7bb98b9ede2be67287ea5b2c31c179d662ab0e4d1056 | 2026-12-25T19:53:44.000Z | 2026-12-29T01:30:16.000Z | 1477 | 0.05 | 0.995173 |
+| dc5cbe3badcdbd1a6518bbbed2925ac88848be40dae34ae19a200ec4a9e03fc7 | 2026-12-01T02:44:37.000Z | 2026-12-13T14:17:31.000Z | 4724 | 15.52 | 0.215138 |
+| 643f0891db5c7da80635923f603b85b6dd6bdc5b18f7cba22b686a73e74d8f97 | 2026-12-13T14:25:28.000Z | 2026-12-25T01:35:56.000Z | 4973 | 4.05 | 0.669923 |
+| 81c564b2b08f5e48ce61c079c223b8e35b705cd73241d47957a417789762d760 | 2026-12-25T00:12:12.000Z | 2026-12-25T20:37:58.000Z | 377 | 3.25 | 0.724654 |
+| 40204c1185477f77634e7bb98b9ede2be67287ea5b2c31c179d662ab0e4d1056 | 2026-12-25T19:53:44.000Z | 2026-12-29T01:30:16.000Z | 1483 | 0.05 | 0.995114 |
 
 ## Pool weights
 
@@ -160,12 +160,12 @@ Fixed options:
 
 ## other
 
-Coverage: 3293 rows, 2026-12-01T02:44:37.000Z → 2026-12-29T00:19:36.000Z, 27.9 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
+Coverage: 3299 rows, 2026-12-01T02:44:37.000Z → 2026-12-29T01:09:06.000Z, 27.9 days, hosts: GRQ-11, GRQ-12, GRQ-16, GRQ-3, GRQ-7, Mac-Ultra-M2, Tinas-MacBook-Air
 
 | Producer | Runs | Failed | Unfinished | Host-hours | Published | Paired | No candidate | Skipped | Candidate not adopted | Gain | Return/h (current corpus) | Return/h (decayed) | Pool modes | Unreported | Basis not same |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | IntelligentDesign | 65 | 1 | 0 | 104.95 | 18 | 3 | 0 | 0 | 0 | 0.0000100374 | 4.80945e-7 | 1.1244e-7 | unset 65 | 46 | 15 |
-| learn | 489 | 0 | 0 | 618.05 | 53 | 0 | 0 | 0 | 435 | 0 | 0 | 0 | unset 489 | 0 | 53 |
+| learn | 495 | 0 | 0 | 626.93 | 53 | 0 | 0 | 0 | 441 | 0 | 0 | 0 | unset 495 | 0 | 53 |
 | sampler | 778 | 277 | 1 | 1268.19 | 547 | 199 | 0 | 0 | 13 | 0.000810875 | 0.00000358798 | 0.00000114239 | unset 778 | 28 | 348 |
 
 Fixed options:
