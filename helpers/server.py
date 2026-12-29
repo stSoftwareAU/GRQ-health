@@ -8,10 +8,9 @@ run service workers, such as monitors and curl, and from index.html otherwise.
 """
 
 import argparse
-import os
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 
@@ -40,37 +39,44 @@ SIMPLE_CLIENTS = (
 )
 
 
-class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(DOCS), **kwargs)
-
-    def send_head(self):
-        url = urlsplit(self.path)
-        path = url.path
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        raw, _, query = self.path.partition("?")
+        path = unquote(raw)
         if path in ("/", "/index.html", "/docs", "/docs/"):
-            path = "/simple.html" if self.wants_simple(url.query) else "/index.html"
+            path = "/simple.html" if self.wants_simple(query) else "/index.html"
         elif path.startswith("/docs/"):
             path = path[len("/docs"):]
-        # Checked after resolving, so neither `..` nor a symlink leads out.
-        target = Path(self.translate_path(path)).resolve()
-        if DOCS not in target.parents or not target.is_file():
+        target = find(path)
+        if target is None:
             self.send_error(404)
-            return None
-        self.path = path
-        return super().send_head()
+            return
+        body = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", MIME_TYPES.get(target.suffix.lower(), "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Expires", "0")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    do_HEAD = do_GET
 
     def wants_simple(self, query):
         agent = self.headers.get("User-Agent", "").lower()
         return parse_qs(query).get("simple") == ["true"] or any(name in agent for name in SIMPLE_CLIENTS)
 
-    def guess_type(self, path):
-        return MIME_TYPES.get(os.path.splitext(path)[1].lower(), "application/octet-stream")
 
-    def end_headers(self):
-        self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
-        self.send_header("Pragma", "no-cache")
-        self.send_header("Expires", "0")
-        super().end_headers()
+def find(path):
+    """The file at a decoded URL path, or None when it is absent or outside docs/."""
+    try:
+        # Resolved before the check, so neither `..` nor a symlink leads out.
+        target = (DOCS / path.lstrip("/")).resolve(strict=True)
+    except (OSError, ValueError, RuntimeError):  # NUL byte; symlink loop before Python 3.13
+        return None
+    return target if DOCS in target.parents and target.is_file() else None
 
 
 def main():

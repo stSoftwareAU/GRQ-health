@@ -57,13 +57,23 @@ expect "an argument's files can be read and imported" 0 'module export const nam
      console.log((await import(runner.fileUrl(path))).name, (await runner.readText(path)).trim());' "$TMP_DIR/docs"
 expect "a file given by name can be read" 0 "SECRET" "" \
     'console.log((await runner.readText(runner.args[0])).trim());' "$TMP_DIR/secret.txt"
-# The same readable file, now outside every argument: `=` keeps the path from
+# The same readable file, now outside every argument: `=` keeps each path from
 # being an argument itself.
+OUTSIDE=()
+REFUSED=""
 for path in secret.txt docs/../secret.txt docs/missing/../../secret.txt docs/link.txt \
             docs/up/secret.txt docs/missing/../up/secret.txt; do
-    expect "$path is refused" 1 "" "is not one of the paths given" \
-        'console.log(await runner.readText(runner.args[1].slice(1)));' "$TMP_DIR/docs" "=$TMP_DIR/$path"
+    OUTSIDE+=("=$TMP_DIR/$path")
+    REFUSED="$REFUSED$path refused
+"
 done
+expect "files outside the arguments are refused" 0 "${REFUSED%?}" "" \
+    'const [root, ...paths] = runner.args;
+     for (const path of paths.map((arg) => arg.slice(1))) {
+         const result = await runner.readText(path).catch((error) =>
+             error.message.includes("is not one of the paths given") ? "refused" : error.message);
+         console.log(path.slice(root.length - "docs".length), result);
+     }' "$TMP_DIR/docs" "${OUTSIDE[@]}"
 expect "a missing file is named" 1 "" "gone.txt" \
     'await runner.readText(`${runner.args[0]}/gone.txt`);' "$TMP_DIR/docs"
 
@@ -105,6 +115,28 @@ CHROMIUM_PATH="$TMP_DIR/none" expect "a missing browser names the fix" 1 "" "Run
 printf '#!/bin/sh\necho "libnss3.so: cannot open" >&2\nexit 127\n' > "$TMP_DIR/broken"
 chmod +x "$TMP_DIR/broken"
 CHROMIUM_PATH="$TMP_DIR/broken" expect "a browser that will not start says why" 1 "" "libnss3.so: cannot open" ''
+
+# With no CHROMIUM_PATH the runner uses the copy the installer would install.
+INSTALLER="$SCRIPT_DIR/../helpers/install-chromium.sh"
+BROWSER="${CHROMIUM_PATH:-$("$INSTALLER" --path)}"
+export XDG_CACHE_HOME="$TMP_DIR/cache"
+CHROMIUM_PATH="" expect "an uninstalled browser names the fix" 1 "" "Run helpers/install-chromium.sh" ''
+INSTALLED="$("$INSTALLER" --path)"
+mkdir -p "$(dirname "$INSTALLED")"
+ln -s "$BROWSER" "$INSTALLED"
+CHROMIUM_PATH="" expect "the installed browser is found" 0 "ran" "" 'console.log("ran");'
+mkdir "$TMP_DIR/bin"
+printf '#!/bin/sh\necho Plan9\n' > "$TMP_DIR/bin/uname"
+chmod +x "$TMP_DIR/bin/uname"
+CHROMIUM_PATH="" PATH="$TMP_DIR/bin:$PATH" expect "a machine with no pinned browser is told" 1 "" "set CHROMIUM_PATH" ''
+
+rc=0
+"$RUN_JS" "$TMP_DIR/none.js" 2>"$TMP_DIR/err" || rc=$?
+if [ "$rc" -eq 1 ] && grep -qF "no such script: $TMP_DIR/none.js" "$TMP_DIR/err"; then
+    pass "a missing script is named"
+else
+    fail "a missing script was not named (status $rc)"
+fi
 
 # This browser stops the runner the way `timeout` would, then lingers.
 printf '#!/bin/sh\necho $$ > "%s"\nkill -TERM $PPID\nexec sleep 30\n' "$TMP_DIR/pid" > "$TMP_DIR/lingering"

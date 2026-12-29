@@ -88,7 +88,8 @@ with tempfile.TemporaryDirectory() as tmp:
         # secret.txt exists and is readable, so only the confinement refuses it.
         for path in ("/missing.txt", "/host-status", "/host-status/", "/../secret.txt",
                      "/%2e%2e/secret.txt", "/docs/../../secret.txt", "/missing/../../secret.txt",
-                     "/leak.txt", "/out/secret.txt", "/missing/../out/secret.txt"):
+                     "/leak.txt", "/out/secret.txt", "/missing/../out/secret.txt",
+                     "//secret.txt", f"/{root}/secret.txt", "/index.html%00"):
             response, body = get(path)
             check(f"{path} is not found", (response.status, "SECRET" in body), (404, False))
     finally:

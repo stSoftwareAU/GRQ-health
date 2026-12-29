@@ -7,13 +7,15 @@ SCRIPT runs as an ES module in a Web Worker (tests/run-js-worker.js), so a check
 can define its own `document` and `window`, which a page would refuse. It gets:
 
     runner.args             the ARGs, as strings
-    runner.readText(path)   a file's text; only an ARG, or a file below one
+    runner.readText(path)   a file's text, if it is an ARG, below an ARG, or
+                            below SCRIPT's own directory
     runner.fileUrl(path)    the same file as a URL that import() accepts
     runner.exit(code)       stop now with this exit status
 
 console.log goes to stdout and console.error to stderr once SCRIPT ends, which
 is when its top-level code has finished: await any work that must be reported.
-The exit status is 0, the runner.exit() code, or 1 for an uncaught error, a
+The exit status is 0 or the runner.exit() code. Anything that stops the check
+from finishing is a failure with a message: an uncaught error, no browser, a
 browser that dies, or no result within GRQ_JS_TIMEOUT seconds (default 60).
 
 The browser is $CHROMIUM_PATH, else the copy helpers/install-chromium.sh installs.
@@ -151,9 +153,7 @@ def run_in_browser(browser, run, timeout):
     process = None
     try:
         with open(log_path, "wb") as log:
-            process = subprocess.Popen(
-                command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True
-            )
+            process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         deadline = time.monotonic() + timeout
         while not run.done.wait(0.1):
             if process.poll() is not None:
@@ -163,12 +163,14 @@ def run_in_browser(browser, run, timeout):
                 fail(f"no result within {timeout:g}s; does the check await something that never settles?")
     finally:
         if process is not None:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            process.kill()
             process.wait()
-        shutil.rmtree(profile, ignore_errors=True)
+        # The browser's helpers exit just after it and may still be writing here.
+        for _ in range(50):
+            shutil.rmtree(profile, ignore_errors=True)
+            if not os.path.exists(profile):
+                break
+            time.sleep(0.1)
 
 
 def main():

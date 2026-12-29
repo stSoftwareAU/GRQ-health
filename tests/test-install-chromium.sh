@@ -27,17 +27,19 @@ cat > "$BIN/curl" <<'STUB'
 #!/bin/sh
 while [ "$1" != "-o" ]; do shift; done
 echo "$3" >> "$FAKE_LOG"
+[ -f "$FAKE_ZIP" ] || exit 22 # what curl -f returns for an HTTP error
 cp "$FAKE_ZIP" "$2"
 STUB
 chmod +x "$BIN/uname" "$BIN/curl"
 
 export FAKE_ZIP="$TMP_DIR/browser.zip" FAKE_LOG="$TMP_DIR/downloads"
-python3 - "$FAKE_ZIP" <<'PY'
+python3 - "$FAKE_ZIP" "$TMP_DIR/broken.zip" <<'PY'
 import sys, zipfile
-entry = zipfile.ZipInfo("chrome-headless-shell-linux64/chrome-headless-shell")
-entry.create_system, entry.external_attr = 3, 0o100755 << 16
-with zipfile.ZipFile(sys.argv[1], "w") as archive:
-    archive.writestr(entry, "#!/bin/sh\necho stub-browser\n")
+for path, script in zip(sys.argv[1:], ("echo stub-browser", "echo libnss3.so: cannot open; exit 127")):
+    entry = zipfile.ZipInfo("chrome-headless-shell-linux64/chrome-headless-shell")
+    entry.create_system, entry.external_attr = 3, 0o100755 << 16
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(entry, f"#!/bin/sh\n{script}\n")
 PY
 
 RC=0
@@ -49,19 +51,30 @@ install_as() {
     OUTPUT="$(PATH="$BIN:$PATH" XDG_CACHE_HOME="$cache" bash "$INSTALLER" "$@" 2>&1)" || RC=$?
 }
 
+# refused <name> <text the message must contain>: the last install failed for
+# that reason and left nothing in its cache, "$TMP_DIR/bad".
+refused() {
+    if [ "$RC" -ne 0 ] && [[ "$OUTPUT" == *"$2"* ]] && [ -z "$(ls -A "$TMP_DIR/bad/grq-health")" ]; then
+        pass "$1 is refused and leaves nothing behind"
+    else
+        fail "$1 was not refused as expected (status $RC): $OUTPUT"
+    fi
+}
+
+FAKE_ZIP="$TMP_DIR/none" install_as "$TMP_DIR/bad"
+refused "a failed download" "cannot download https://"
+
 # The stub zip is not the pinned one, so the real hash check must refuse it.
 install_as "$TMP_DIR/bad"
-if [ "$RC" -ne 0 ] && [[ "$OUTPUT" == *"SHA-256 mismatch"* ]] && [ -s "$FAKE_LOG" ] \
-    && [ -z "$(ls -A "$TMP_DIR/bad/grq-health")" ]; then
-    pass "a download with the wrong hash is refused and leaves nothing behind"
-else
-    fail "a download with the wrong hash was not refused (status $RC): $OUTPUT"
-fi
+refused "a download with the wrong hash" "SHA-256 mismatch"
 
-# The same zip with a hash tool that vouches for it, to reach the steps after.
+# From here a stub hash tool vouches for any zip, to reach the steps after.
 PINNED="$(printf '%s' "$OUTPUT" | sed -n 's/.*expected \([0-9a-f]\{64\}\),.*/\1/p')"
 printf '#!/bin/sh\necho "%s  $1"\n' "$PINNED" > "$BIN/sha256sum"
 chmod +x "$BIN/sha256sum"
+
+FAKE_ZIP="$TMP_DIR/broken.zip" install_as "$TMP_DIR/bad"
+refused "a browser that does not start" "libnss3.so: cannot open"
 
 install_as "$TMP_DIR/good" --path
 BROWSER="$OUTPUT"
