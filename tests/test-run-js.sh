@@ -125,6 +125,21 @@ INSTALLED="$("$INSTALLER" --path)"
 mkdir -p "$(dirname "$INSTALLED")"
 ln -s "$BROWSER" "$INSTALLED"
 CHROMIUM_PATH="" expect "the installed browser is found" 0 "ran" "" 'console.log("ran");'
+
+# The log scanner uses a temporary HOME; the JavaScript half must use ours.
+INSTALLED="$(env -u XDG_CACHE_HOME HOME="$TMP_DIR/home" "$INSTALLER" --path)"
+mkdir -p "$(dirname "$INSTALLED")"
+ln -s "$BROWSER" "$INSTALLED"
+rc=0
+env -u CHROMIUM_PATH -u XDG_CACHE_HOME HOME="$TMP_DIR/home" \
+    "$SCRIPT_DIR/test-memory-monitor-exclusion.sh" >"$TMP_DIR/memory-out" 2>&1 || rc=$?
+if [ "$rc" -eq 0 ] && grep -qFx 'Results: 10 passed, 0 failed' "$TMP_DIR/memory-out"; then
+    pass "both memory-monitor halves run with the browser in HOME's cache"
+else
+    fail "memory-monitor checks with the browser in HOME's cache (status $rc)"
+    cat "$TMP_DIR/memory-out"
+fi
+
 mkdir "$TMP_DIR/bin"
 printf '#!/bin/sh\necho Plan9\n' > "$TMP_DIR/bin/uname"
 chmod +x "$TMP_DIR/bin/uname"

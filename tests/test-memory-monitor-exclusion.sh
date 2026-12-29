@@ -39,7 +39,6 @@ echo "------------------------------------"
 
 # Test 1: MemoryMonitor warning lines should NOT be counted
 echo "Test 1: MemoryMonitor warning lines are excluded..."
-HOME="$WORK_DIR"
 mkdir -p "$WORK_DIR/logs"
 # NODE_PID is read by the eval'd scan_log_errors function from run.sh
 # shellcheck disable=SC2034
@@ -54,7 +53,7 @@ Option: IntelligentDesign
 HEAD is now at 8f0cfaf Evolution score 0.4065 -> 0.4066
 EOF
 
-scan_log_errors
+HOME="$WORK_DIR" scan_log_errors
 
 # exception_count and exception_summary are set as globals inside scan_log_errors
 # shellcheck disable=SC2154
@@ -73,7 +72,7 @@ run_core pid=20689
 [MemoryMonitor] Heap: 500 MB / 600 MB (83.3%) [WARNING]
 EOF
 
-scan_log_errors
+HOME="$WORK_DIR" scan_log_errors
 
 if [ "$exception_count" -eq 0 ]; then
     pass_test "MemoryMonitor with emoji has zero errors (count=$exception_count)"
@@ -93,7 +92,7 @@ Error: Something went wrong
 ⚠️ Disk space running low
 EOF
 
-scan_log_errors
+HOME="$WORK_DIR" scan_log_errors
 
 if [ "$exception_count" -eq 2 ]; then
     pass_test "Real errors counted correctly alongside MemoryMonitor (count=$exception_count)"
@@ -107,7 +106,7 @@ cat > "$WORK_DIR/logs/node.log" << 'EOF'
 [MemoryMonitor] ❌ Failed to free enough memory
 EOF
 
-scan_log_errors
+HOME="$WORK_DIR" scan_log_errors
 
 if [ "$exception_count" -eq 0 ]; then
     pass_test "MemoryMonitor with failure emoji has zero errors (count=$exception_count)"
@@ -125,7 +124,7 @@ Download https://jsr.io/@stsoftware/neat-ai/0.316.31/src/NEAT/MemoryMonitor.ts
 [MemoryMonitor] Heap: 1334 MB / 1406 MB (94.9%) [CRITICAL]
 EOF
 
-scan_log_errors
+HOME="$WORK_DIR" scan_log_errors
 
 if [ "$exception_count" -eq 0 ]; then
     pass_test "Actual GRQ-18 MemoryMonitor log has zero errors (count=$exception_count)"
