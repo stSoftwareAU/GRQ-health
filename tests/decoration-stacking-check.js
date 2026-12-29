@@ -14,16 +14,16 @@
 // `z-index: 1` for `z-index: 0`, does not satisfy it — only the decoration
 // genuinely painting below the badge does.
 //
-// Usage: deno run --allow-read=<css> decoration-stacking-check.js <css>
+// Usage: tests/run-js.py decoration-stacking-check.js <css>
 
 import { declarations, report, rules, stripComments } from "./css-colour-lib.js";
 
-const cssPath = Deno.args[0];
+const cssPath = runner.args[0];
 if (!cssPath) {
     console.error("usage: decoration-stacking-check.js <path-to-styles.css>");
-    Deno.exit(2);
+    runner.exit(2);
 }
-const css = stripComments(await Deno.readTextFile(cssPath));
+const css = stripComments(await runner.readText(cssPath));
 const allRules = [...rules(css)];
 
 const NAME = "decoration-stacking";

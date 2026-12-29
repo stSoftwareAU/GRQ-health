@@ -29,8 +29,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLES_CSS="$ROOT_DIR/docs/styles.css"
 FIXTURES="$SCRIPT_DIR/fixtures/decoration-stacking"
 CHECKER="$SCRIPT_DIR/decoration-stacking-check.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #173: host-card decoration stacking order"
 echo "==========================================="
@@ -54,7 +53,7 @@ fail() {
 # treating "no results" as a clean run.
 run_checker() {
     local css="$1"
-    if ! OUTPUT="$("$DENO" run --allow-read="$css" "$CHECKER" "$css" < /dev/null 2>&1)"; then
+    if ! OUTPUT="$("$RUN_JS" "$CHECKER" "$css" < /dev/null 2>&1)"; then
         echo "$OUTPUT"
         return 1
     fi
@@ -87,10 +86,6 @@ expect_verdict() {
     fi
 }
 
-if [ ! -x "$DENO" ]; then
-    echo "  FAIL: deno not found at $DENO — cannot verify decoration stacking"
-    exit 1
-fi
 
 # --- 1. The real stylesheet: every decoration must paint behind the badge ----
 

@@ -31,8 +31,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 STYLES_CSS="$ROOT_DIR/docs/styles.css"
 FIXTURES="$SCRIPT_DIR/fixtures/dark-mode-cards"
 CHECKER="$SCRIPT_DIR/dark-mode-card-check.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #172: dark mode host-card contrast sweep"
 echo "==========================================="
@@ -56,7 +55,7 @@ fail() {
 # treating "no results" as a clean run.
 run_checker() {
     local css="$1"
-    if ! OUTPUT="$("$DENO" run --allow-read="$css" "$CHECKER" "$css" < /dev/null 2>&1)"; then
+    if ! OUTPUT="$("$RUN_JS" "$CHECKER" "$css" < /dev/null 2>&1)"; then
         echo "$OUTPUT"
         return 1
     fi
@@ -89,10 +88,6 @@ expect_verdict() {
     fi
 }
 
-if [ ! -x "$DENO" ]; then
-    echo "  FAIL: deno not found at $DENO — cannot verify dark mode colours"
-    exit 1
-fi
 
 # --- 1. The real stylesheet: every enumerated variant must meet AA -----------
 

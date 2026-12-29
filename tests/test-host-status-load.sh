@@ -14,8 +14,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DOCS_DIR="$ROOT_DIR/docs"
 CHECKER="$SCRIPT_DIR/host-status-load-check.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #213: per-host dashboard data loading"
 echo "==================================================="
@@ -24,13 +23,9 @@ echo ""
 PASS_COUNT=0
 FAIL_COUNT=0
 
-if [ ! -x "$DENO" ]; then
-    echo "  FAIL: deno not found at $DENO — cannot verify the data loader"
-    exit 1
-fi
 
 # Fail loud if the checker itself blows up rather than reporting zero results.
-if ! OUTPUT="$("$DENO" run --allow-read="$DOCS_DIR,$SCRIPT_DIR" "$CHECKER" "$DOCS_DIR" < /dev/null)"; then
+if ! OUTPUT="$("$RUN_JS" "$CHECKER" "$DOCS_DIR" < /dev/null)"; then
     echo "  FAIL: host-status-load-check.js exited non-zero"
     echo "$OUTPUT"
     exit 1

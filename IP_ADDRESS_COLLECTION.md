@@ -120,7 +120,7 @@ To manually test IP address collection:
 
 3. **View the dashboard**:
    ```bash
-   deno run --allow-net --allow-read helpers/server.ts 8000
+   ./helpers/server.sh 8000
    ```
    Then open http://localhost:8000 in your browser
 

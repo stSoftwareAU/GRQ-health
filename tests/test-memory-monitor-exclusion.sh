@@ -6,8 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_SH="$SCRIPT_DIR/../run.sh"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #61: MemoryMonitor exclusion from error scanning"
 echo "==============================================================="
@@ -153,7 +152,7 @@ check_result() {
     fi
 }
 
-OUTPUT=$("$DENO" run - <<'DENO_SCRIPT'
+OUTPUT=$("$RUN_JS" - <<'JS_SCRIPT'
 // Extract classification logic matching log-viewer.html processLogContent
 function classifyLine(line) {
     const isStackTraceLine = /^\s+at /.test(line);
@@ -240,7 +239,7 @@ function classifyLine(line) {
         console.log("TEST_RESULT:real-error-still-flagged:FAIL:expected error-line, got " + cls);
     }
 }
-DENO_SCRIPT
+JS_SCRIPT
 )
 
 while IFS= read -r line; do

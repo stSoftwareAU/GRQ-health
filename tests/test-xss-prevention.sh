@@ -62,7 +62,7 @@ run_js_test_with_card() {
     echo "${globals}
 ${functions}
 ${card_fn}
-${test_code}" | "$DENO" run -
+${test_code}" | "$RUN_JS" -
 }
 
 OUTPUT=$(run_js_test_with_card '

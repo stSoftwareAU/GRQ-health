@@ -13,18 +13,18 @@
 // renaming the class, or restructuring the header is fine as long as the
 // hostname text still lands in a truncating box with its badges intact.
 //
-// Usage: deno run --allow-read hostname-truncation-check.js <styles.css> <dashboard.js>
+// Usage: tests/run-js.py hostname-truncation-check.js <styles.css> <dashboard.js>
 
 import { declarations, report, rules, stripComments } from "./css-colour-lib.js";
 
-const [cssPath, jsPath] = Deno.args;
+const [cssPath, jsPath] = runner.args;
 if (!cssPath || !jsPath) {
     console.error("usage: hostname-truncation-check.js <styles.css> <dashboard.js>");
-    Deno.exit(2);
+    runner.exit(2);
 }
 
-const css = stripComments(await Deno.readTextFile(cssPath));
-const js = await Deno.readTextFile(jsPath);
+const css = stripComments(await runner.readText(cssPath));
+const js = await runner.readText(jsPath);
 const allRules = [...rules(css)];
 const NAME = "hostname-truncation";
 const DARK = '[data-theme="dark"]';

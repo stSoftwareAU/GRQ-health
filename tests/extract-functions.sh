@@ -8,8 +8,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DASHBOARD_JS="$SCRIPT_DIR/../docs/dashboard.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 # Extract pure functions from dashboard.js (everything from the THRESHOLDS
 # constant up to — but not including — the first DOM-aware helper).
@@ -28,7 +27,7 @@ extract_pure_functions() {
     sed -n "${start_line},${end_line}p" "$DASHBOARD_JS"
 }
 
-# Run a JS test using deno
+# Run a JS test in headless Chromium, via tests/run-js.py
 # The test code is appended after the pure functions
 # Test code should print TEST_RESULT:<name>:<PASS|FAIL>:<detail>
 run_js_test() {
@@ -37,5 +36,5 @@ run_js_test() {
     functions="$(extract_pure_functions)"
 
     echo "${functions}
-${test_code}" | "$DENO" run -
+${test_code}" | "$RUN_JS" -
 }

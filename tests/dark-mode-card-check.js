@@ -14,7 +14,7 @@
 // dark page surface, and asserts WCAG 2.1 AA (4.5:1) against `--card-text` and
 // `--muted-color`.
 //
-// Usage: deno run --allow-read=<css> dark-mode-card-check.js <path-to-css>
+// Usage: tests/run-js.py dark-mode-card-check.js <path-to-css>
 // Prints TEST_RESULT:<name>:<PASS|FAIL>:<detail> lines for the shell harness.
 
 import {
@@ -31,12 +31,12 @@ import {
     stripComments,
 } from "./css-colour-lib.js";
 
-const cssPath = Deno.args[0];
+const cssPath = runner.args[0];
 if (!cssPath) {
     console.error("usage: dark-mode-card-check.js <path-to-styles.css>");
-    Deno.exit(2);
+    runner.exit(2);
 }
-const css = stripComments(await Deno.readTextFile(cssPath));
+const css = stripComments(await runner.readText(cssPath));
 
 const DARK = '[data-theme="dark"]';
 const NAME = "dark-mode-host-cards";
@@ -92,7 +92,7 @@ if (pageSurface === null || textColours.some(([, colour]) => colour === null)) {
         false,
         `${DARK} must define parseable --card-bg, --card-text and --muted-color`,
     );
-    Deno.exit(0);
+    runner.exit(0);
 }
 
 // The background the dark theme actually applies to a variant, and where it

@@ -5,13 +5,13 @@
 // per-host header and failure-filename timestamps, header precedence, legacy
 // headerless logs, and hostile path or body input.
 //
-// Usage: deno run --allow-read=<docs dir>,<tests dir> log-viewer-retention-check.js <docs-dir>
+// Usage: tests/run-js.py log-viewer-retention-check.js <docs-dir>
 // Prints TEST_RESULT:<name>:<PASS|FAIL>:<detail> lines for the shell harness.
 
-const docsDir = Deno.args[0];
+const docsDir = runner.args[0];
 if (!docsDir) {
     console.error("usage: log-viewer-retention-check.js <docs-dir>");
-    Deno.exit(2);
+    runner.exit(2);
 }
 
 function report(name, ok, detail) {
@@ -21,14 +21,14 @@ function report(name, ok, detail) {
 // Load the classic browser script. It attaches its API to globalThis and, when
 // a `module` binding exists, to module.exports. Pass a module object so both
 // routes are exercised and the API is reachable either way.
-const source = await Deno.readTextFile(`${docsDir}/log-retention.js`);
+const source = await runner.readText(`${docsDir}/log-retention.js`);
 const moduleObj = { exports: {} };
 new Function("module", source)(moduleObj);
 const api = globalThis.GrqLogRetention;
 
 if (!api || typeof api.assessLog !== "function") {
     report("module-api", false, "docs/log-retention.js did not set globalThis.GrqLogRetention");
-    Deno.exit(1);
+    runner.exit(1);
 }
 
 // Run one case; an exception becomes a FAIL for that case, not a crash.

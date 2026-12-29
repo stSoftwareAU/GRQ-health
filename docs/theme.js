@@ -10,8 +10,8 @@
 // the header title on mobile widths.
 //
 // The pure helpers (sanitiseThemeMode, resolveTheme, nextThemeMode) are exposed
-// on globalThis.GRQTheme so they can be unit-tested under Deno where there is no
-// DOM. All DOM-dependent code is skipped when `document` is undefined.
+// on globalThis.GRQTheme so they can be unit-tested without a DOM. All
+// DOM-dependent code is skipped when `document` is undefined.
 (function () {
   'use strict';
 
@@ -53,7 +53,7 @@
     globalThis.GRQTheme = api;
   }
 
-  // Nothing below runs without a DOM (e.g. under the Deno test harness).
+  // Nothing below runs without a DOM (e.g. in the test runner's Web Worker).
   if (typeof document === 'undefined') {
     return;
   }
