@@ -6,8 +6,9 @@ chosen in stSoftwareAU/NEAT-AI-Explore#703. `helpers/server.ts`,
 `tests/find-deno.sh` and `tests/test-deno-path-resolution.sh` are deleted. The
 Deno crash count in `run.sh` stays, as the issue asks.
 
-What remains is one fully green `quality.sh` run outside this sandbox, whose
-push guard stops four unrelated git suites.
+What remains is one fully green `quality.sh` run on a machine without Deno and
+without this sandbox's push guard, which stops four unrelated git suites. No
+pull-request workflow runs `quality.sh`, so merging will not show it.
 
 Part of #229
 
@@ -91,14 +92,19 @@ Two of them, `tests/test-log-viewer-classification.sh` and
 the test, so a fault in `docs/log-viewer.html` itself would not turn them red.
 That was already so.
 
-**Without Deno.** `./quality.sh` ran with `deno` on `PATH` replaced by a script
-that records any call. It recorded none. 85 of 89 checks passed. The four that
-failed also fail on the untouched base commit here:
+`tests/hostname-truncation-check.js` changed after that table was made, so
+`tests/test-status-overflow.sh` was run again: it still gives 9 FAIL lines.
+
+**Without Deno.** `./quality.sh` ran twice: with `deno` on `PATH` replaced by a
+script that records any call, which recorded none, and on the current code with
+no `deno` on `PATH`. Each time it exited 1 with 85 of 89 checks passed. The four
+that failed also fail on the untouched base commit here:
 `tests/test-graceful-failure-recovery.sh`, `tests/test-push-retry.sh`,
 `tests/test-repos-push-final-attempt.sh` and `tests/test-repos-push-rebase.sh`.
 They push to local fixture repositories, and this session's pre-push guard
 refuses that (`[PRE_PUSH_BLOCKED] dependency origin must identify an internal
-GitHub repository`). The guard was left in place.
+GitHub repository`). The guard was left in place, so that they pass without it
+is inferred, not shown. This branch does not change them.
 
 **The server in a browser.** The real `docs/` loaded through
 `helpers/server.sh` with every request answered 200, 26 hosts loaded and the
@@ -110,8 +116,8 @@ version stamps only, so there is no screenshot.
 
 <!-- vibe-spec-review inputs="diff+issue-body" -->
 
-- **met** — Each of the dashboard checks still fails on the fault it was written for. — evidence: the 37-suite table above, run on the final code; `tests/test-run-js.sh` covers faults in the runner — reviewer: met
-- **partial** — `quality.sh` passes on a machine without Deno. — evidence: `quality.sh` run with `deno` replaced by a tripwire, never called, 85 of 89 passed and the other four are stopped by this sandbox's push guard — reviewer: met — reason: CI not yet verified — remaining: merge-verification-only
+- **met** — Each of the dashboard checks still fails on the fault it was written for. — evidence: the 37-suite table above, with the one checker edited since then run again; `tests/test-run-js.sh` covers faults in the runner — reviewer: met
+- **partial** — `quality.sh` passes on a machine without Deno. — evidence: `quality.sh` run with no `deno` on `PATH`: every check that used Deno passed, 85 of 89 overall — reviewer: partial — reason: no fully green run has been shown; this sandbox's push guard stops the other four, and one run on a machine without Deno or the guard would close it
 - **unrequested** — version 1.1.34 to 1.1.35 in `run.sh` and the files `update_version.sh` stamps — reviewer: unrequested — reason: README "Version Management" requires it for a code change
 - **unrequested** — stricter port and symlink handling, and less logging, in `helpers/server.py` — reviewer: unrequested — reason: the old server let an encoded `..` out of `docs/`, and a mistyped port should not start on another one
 - **unrequested** — read and network limits in `tests/run-js.py` — reviewer: unrequested — reason: they keep what Deno's permission flags enforced
@@ -133,7 +139,8 @@ and this repository's README.
 
 ## Test Plan
 
-Results are from the final code; each passed unless stated.
+Results are from the final code, except that only the status-overflow fault was
+repeated after the last checker edit; each passed unless stated.
 
 - Added `tests/test-run-js.sh`: output, arguments, exit status, syntax errors, stray rejections, timer errors, timeouts, refused reads, refused network, missing or broken browser, and a stopped run leaving no browser.
 - Added `tests/test-install-chromium.sh`: failed download, wrong hash, a browser that does not start, a good install, a repeat install, a damaged one, and each platform. `curl` is a stub that exits 22 on failure, as `curl -f` does.
@@ -142,5 +149,5 @@ Results are from the final code; each passed unless stated.
 - Edited `tests/test-log-viewer-retention.sh`: the body comes back on stdout instead of through a file, still compared byte for byte.
 - Edited the other Deno-run suites and their `tests/*-check.js` files only in how the JavaScript is started. All 37 gave the same verdicts as under Deno.
 - Deleted `tests/test-deno-path-resolution.sh` with the `tests/find-deno.sh` it tested; finding the browser is covered by `tests/test-run-js.sh`.
-- `./quality.sh`: failed here, 85 of 89, for the push-guard reason above.
+- `./quality.sh` with no `deno` on `PATH`: failed here, 85 of 89, for the push-guard reason above.
 - Not run: the real browser download, `.github/workflows/bump-deps.yml` on a GitHub runner, and anything on macOS.
