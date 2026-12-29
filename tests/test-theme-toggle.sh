@@ -27,9 +27,10 @@ fail_test() {
     FAIL_COUNT=$((FAIL_COUNT + 1))
 }
 
-# --- Pure function behaviour via Deno -------------------------------------
+# --- Pure function behaviour via tests/run-js.py --------------------------
 # theme.js guards its DOM code behind `typeof document === 'undefined'`, so it
-# loads cleanly under Deno and exposes the pure helpers on globalThis.GRQTheme.
+# loads without a DOM, in the runner's Web Worker, and exposes the pure helpers
+# on globalThis.GRQTheme.
 OUTPUT=$(printf '%s\n%s\n' "$(cat "$THEME_JS")" '
 const { sanitiseThemeMode, resolveTheme, nextThemeMode } = globalThis.GRQTheme;
 

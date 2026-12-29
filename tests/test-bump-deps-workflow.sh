@@ -173,24 +173,65 @@ else
     fail_test "no SHA-pinned third-party actions found"
 fi
 
-# Test 15: Deno is installed before bump-deps.sh. Its audit gate runs
-# quality.sh, whose JS-backed tests fail on a runner without Deno, so the bump
+# Test 15: the pinned Chromium is installed before bump-deps.sh. Its audit gate
+# runs quality.sh, whose JS-backed tests need a browser, so without it the bump
 # never got as far as opening a PR.
-if python3 - "$WORKFLOW_FILE" <<'PY' 2>/dev/null
+#
+# chromium_before_bump <workflow-file>: exit 0 only when a step running
+# helpers/install-chromium.sh exists and comes before the first step running
+# ./bump-deps.sh. Exit 2 means the file did not parse (or had an unexpected
+# shape), so a control cannot pass by accident on broken YAML.
+chromium_before_bump() {
+    python3 - "$1" <<'PY'
+import sys, yaml
+try:
+    wf = yaml.safe_load(open(sys.argv[1]))
+    steps = [s for j in wf['jobs'].values() for s in (j.get('steps') or [])]
+    runs = [str(s.get('run') or '') for s in steps]
+except Exception:
+    sys.exit(2)
+install = next((i for i, r in enumerate(runs) if 'helpers/install-chromium.sh' in r), None)
+bump = next((i for i, r in enumerate(runs) if './bump-deps.sh' in r), None)
+sys.exit(0 if install is not None and bump is not None and install < bump else 1)
+PY
+}
+
+if chromium_before_bump "$WORKFLOW_FILE"; then
+    pass_test "the pinned Chromium is installed before bump-deps.sh runs"
+else
+    fail_test "Chromium must be installed before bump-deps.sh, or its quality gate cannot pass"
+fi
+
+# Controls: two broken variants must be refused by the ordering rule with exit
+# status exactly 1. Exit 2 (unparseable variant) would not prove the rule.
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# Control A: the install step's run line removed.
+grep -vF 'run: ./helpers/install-chromium.sh' "$WORKFLOW_FILE" > "$TMP_DIR/no-install.yml"
+rc=0
+chromium_before_bump "$TMP_DIR/no-install.yml" || rc=$?
+if [ "$rc" -eq 1 ]; then
+    pass_test "control: workflow without the Chromium install step is refused (exit 1)"
+else
+    fail_test "control: workflow without the Chromium install step gave exit $rc, expected 1"
+fi
+
+# Control B: the job's steps reversed, so bump-deps.sh runs before the install.
+python3 - "$WORKFLOW_FILE" "$TMP_DIR/reversed.yml" <<'PY'
 import sys, yaml
 wf = yaml.safe_load(open(sys.argv[1]))
-steps = [s for j in wf['jobs'].values() for s in j.get('steps', [])]
-def first(pred):
-    return next((i for i, s in enumerate(steps) if pred(s)), None)
-deno = first(lambda s: 'denoland/setup-deno@' in s.get('uses', '')
-             or ('sha256sum -c' in s.get('run', '') and '/deno' in s.get('run', '')))
-bump = first(lambda s: './bump-deps.sh' in s.get('run', ''))
-sys.exit(0 if deno is not None and bump is not None and deno < bump else 1)
+for job in wf['jobs'].values():
+    job['steps'] = list(reversed(job.get('steps', [])))
+with open(sys.argv[2], 'w') as f:
+    yaml.dump(wf, f)
 PY
-then
-    pass_test "Deno is installed, checksum-verified, before bump-deps.sh runs"
+rc=0
+chromium_before_bump "$TMP_DIR/reversed.yml" || rc=$?
+if [ "$rc" -eq 1 ]; then
+    pass_test "control: workflow with reversed steps is refused (exit 1)"
 else
-    fail_test "Deno must be installed before bump-deps.sh, or its quality gate cannot pass"
+    fail_test "control: workflow with reversed steps gave exit $rc, expected 1"
 fi
 
 echo ""

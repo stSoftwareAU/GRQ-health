@@ -5,8 +5,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 SIMPLE_HTML="$SCRIPT_DIR/../docs/simple.html"
 
 echo "Testing Issue #34: XSS prevention in simple.html"
@@ -52,7 +51,7 @@ globalThis.document = {
     }
 };
 globalThis.window = { location: { search: '' } };
-globalThis.navigator = { onLine: true };
+Object.defineProperty(globalThis, 'navigator', { value: { onLine: true } });
 
 // Extract and run the simple.html functions
 $(extract_simple_functions)
@@ -101,7 +100,7 @@ $(extract_simple_functions)
         console.log('TEST_RESULT:simple-warning-xss:PASS:warning names properly escaped');
     }
 }
-" | "$DENO" run - 2>&1)
+" | "$RUN_JS" -)
 
 while IFS= read -r line; do
     case "$line" in

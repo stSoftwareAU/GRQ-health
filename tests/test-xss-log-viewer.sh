@@ -5,8 +5,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 LOG_VIEWER="$SCRIPT_DIR/../docs/log-viewer.html"
 # Issue #221: the page loads this before its inline script, so the tests must too.
 LOG_RETENTION_JS="$SCRIPT_DIR/../docs/log-retention.js"
@@ -47,7 +46,7 @@ globalThis.document = {
     title: ""
 };
 globalThis.window = { location: { search: "?file=./<script>alert(1)</script>/node.log" } };
-globalThis.navigator = { onLine: true };
+Object.defineProperty(globalThis, "navigator", { value: { onLine: true } });
 globalThis.setTimeout = function(fn) { fn(); };
 globalThis.fetch = function() {
     return Promise.reject(new Error("<img src=x onerror=alert(2)>"));
@@ -62,7 +61,7 @@ if (hasRawScript || hasRawImg) {
 } else {
     console.log("TEST_RESULT:error-path-xss:PASS:error path output properly escaped");
 }
-'; } | "$DENO" run - 2>&1)
+'; } | "$RUN_JS" -)
 
 # Test 2: Success path — hostname is escaped in log header, and the success branch renders
 OUTPUT_SUCCESS=$({ cat "$LOG_RETENTION_JS"; echo '
@@ -78,7 +77,7 @@ globalThis.document = {
     title: ""
 };
 globalThis.window = { location: { search: "?file=./<img>xss/node.log" } };
-globalThis.navigator = { onLine: true };
+Object.defineProperty(globalThis, "navigator", { value: { onLine: true } });
 const origSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = function(fn, ms) { origSetTimeout(fn, Math.min(ms || 0, 50)); };
 globalThis.fetch = function() {
@@ -107,7 +106,7 @@ if (rendered && !errorPanel) {
 } else {
     console.log("TEST_RESULT:success-branch-rendered:FAIL:rendered=" + rendered + " errorPanel=" + errorPanel);
 }
-'; } | "$DENO" run - 2>&1)
+'; } | "$RUN_JS" -)
 
 # Parse results from both tests
 for OUTPUT in "$OUTPUT_ERROR" "$OUTPUT_SUCCESS"; do

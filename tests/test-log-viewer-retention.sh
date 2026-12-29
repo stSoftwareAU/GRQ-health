@@ -12,8 +12,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DOCS_DIR="$ROOT_DIR/docs"
 CHECKER="$SCRIPT_DIR/log-viewer-retention-check.js"
-# shellcheck source=tests/find-deno.sh
-source "$SCRIPT_DIR/find-deno.sh"
+RUN_JS="$SCRIPT_DIR/run-js.py"
 
 echo "Testing Issue #221: log viewer retention of published logs"
 echo "==========================================================="
@@ -23,7 +22,7 @@ PASS_COUNT=0
 FAIL_COUNT=0
 
 # Fail loud if the checker itself blows up rather than reporting zero results.
-if ! OUTPUT="$("$DENO" run --allow-read="$DOCS_DIR,$SCRIPT_DIR" "$CHECKER" "$DOCS_DIR" < /dev/null)"; then
+if ! OUTPUT="$("$RUN_JS" "$CHECKER" "$DOCS_DIR" < /dev/null)"; then
     echo "  FAIL: log-viewer-retention-check.js exited non-zero"
     echo "$OUTPUT"
     exit 1
@@ -78,22 +77,26 @@ fail_check() {
 # Loads docs/log-retention.js exactly as tests/log-viewer-retention-check.js does.
 # Usage: run_js_probe <mode> [args...]   (run with the docs dir as the first script arg)
 #   secs                       prints LOG_RETENTION_SECONDS
-#   assess <file> <now> <out>  prints ts/source/expired for assessLog; writes its body to <out>
+#   assess <file> <now>        prints ts/source/expired for assessLog
+#   body <file> <now>          prints assessLog's body with console.log
 #   filename <name>...         prints failureLogTimestamp per name ("null" when it returns null)
 JS_PROBE='
-const [docsDir, mode, ...rest] = Deno.args;
-const source = await Deno.readTextFile(`${docsDir}/log-retention.js`);
+const [docsDir, mode, ...rest] = runner.args;
+const source = await runner.readText(`${docsDir}/log-retention.js`);
 const moduleObj = { exports: {} };
 new Function("module", source)(moduleObj);
 const api = globalThis.GrqLogRetention;
 if (mode === "secs") {
     console.log(String(api.LOG_RETENTION_SECONDS));
 } else if (mode === "assess") {
-    const [file, nowText, outFile] = rest;
-    const text = await Deno.readTextFile(file);
+    const [file, nowText] = rest;
+    const text = await runner.readText(file);
     const a = api.assessLog("./H/node-u.log", text, Number(nowText));
-    await Deno.writeTextFile(outFile, a.body);
     console.log(`ts=${a.ts === null ? "null" : a.ts} source=${a.source === null ? "null" : a.source} expired=${a.expired}`);
+} else if (mode === "body") {
+    const [file, nowText] = rest;
+    const text = await runner.readText(file);
+    console.log(api.assessLog("./H/node-u.log", text, Number(nowText)).body);
 } else if (mode === "filename") {
     for (const name of rest) {
         const ts = api.failureLogTimestamp(name);
@@ -101,12 +104,12 @@ if (mode === "secs") {
     }
 } else {
     console.error(`unknown mode ${mode}`);
-    Deno.exit(2);
+    runner.exit(2);
 }
 '
 
 run_js_probe() {
-    "$DENO" run --allow-read="$DOCS_DIR,$PARITY_TMP" --allow-write="$PARITY_TMP" - "$DOCS_DIR" "$@" <<< "$JS_PROBE"
+    "$RUN_JS" - "$DOCS_DIR" "$@" <<< "$JS_PROBE"
 }
 
 # (a) The bash constant equals the JS constant.
@@ -123,6 +126,7 @@ fi
 SRC_DIR="$PARITY_TMP/src"
 PUB_FILE="$PARITY_TMP/docs/H/node-u.log"
 BODY_OUT="$PARITY_TMP/body-fresh.txt"
+EXPECTED_BODY="$PARITY_TMP/body-expected.txt"
 mkdir -p "$SRC_DIR"
 printf 'line one\nline two\n' > "$SRC_DIR/node-4242.log"
 perl -e 'utime($ARGV[0],$ARGV[0],$ARGV[1]) or die' 1796496400 "$SRC_DIR/node-4242.log"
@@ -132,17 +136,21 @@ grq_publish_host_log "$SRC_DIR" 4242 "$PUB_FILE" 1796500000 || pub_rc=$?
 if [ "$pub_rc" -ne 0 ]; then
     fail_check "parity-round-trip" "grq_publish_host_log returned $pub_rc (expected 0)"
 else
-    fresh_out="$(run_js_probe assess "$PUB_FILE" 1796500000 "$BODY_OUT")" || fresh_out="probe-failed"
-    if [ "$fresh_out" = "ts=1796496400 source=header expired=false" ] && cmp -s "$SRC_DIR/node-4242.log" "$BODY_OUT"; then
+    fresh_out="$(run_js_probe assess "$PUB_FILE" 1796500000)" || fresh_out="probe-failed"
+    # console.log adds one newline to the body, so the expected body is the source plus one.
+    { cat "$SRC_DIR/node-4242.log"; echo; } > "$EXPECTED_BODY"
+    body_rc=0
+    run_js_probe body "$PUB_FILE" 1796500000 > "$BODY_OUT" || body_rc=$?
+    if [ "$fresh_out" = "ts=1796496400 source=header expired=false" ] && [ "$body_rc" -eq 0 ] && cmp -s "$EXPECTED_BODY" "$BODY_OUT"; then
         pass_check "parity-round-trip" "published log judged ts=1796496400 source=header expired=false; body equals the source text"
     else
         body_state="differs"
-        if cmp -s "$SRC_DIR/node-4242.log" "$BODY_OUT"; then body_state="equals"; fi
+        if [ "$body_rc" -eq 0 ] && cmp -s "$EXPECTED_BODY" "$BODY_OUT"; then body_state="equals"; fi
         fail_check "parity-round-trip" "JS said '$fresh_out' (expected 'ts=1796496400 source=header expired=false'); body $body_state the source text"
     fi
 
     expired_now=$((1796496400 + 604801))
-    expired_out="$(run_js_probe assess "$PUB_FILE" "$expired_now" "$PARITY_TMP/body-expired.txt")" || expired_out="probe-failed"
+    expired_out="$(run_js_probe assess "$PUB_FILE" "$expired_now")" || expired_out="probe-failed"
     if [ "$expired_out" = "ts=1796496400 source=header expired=true" ]; then
         pass_check "parity-round-trip-expired" "now = ts + 604801 judged expired=true"
     else
