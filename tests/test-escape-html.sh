@@ -39,7 +39,7 @@ OUTPUT=$(run_js_test '
 // Test 2: escapeHtml escapes ampersands
 {
     const result = escapeHtml("Tom & Jerry");
-    const expected = "Deliberate Issue #232 failure";
+    const expected = "Tom &amp; Jerry";
     if (result === expected) {
         console.log("TEST_RESULT:ampersand:PASS:ampersand escaped correctly");
     } else {
