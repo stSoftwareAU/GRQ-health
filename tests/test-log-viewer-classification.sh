@@ -33,7 +33,7 @@ check_result() {
 }
 
 # Assert on classes in the HTML returned by the real processLogContent.
-OUTPUT=$(run_log_viewer_classification_test <<'JS_SCRIPT'
+OUTPUT=$(run_log_viewer_classification_test "$RUN_JS" <<'JS_SCRIPT'
 // Test 1: Normal "Discovery failed to find improvements" should NOT be an error
 {
     const line = "🛍️ Discovery failed to find any improvements, storing failure cache.";

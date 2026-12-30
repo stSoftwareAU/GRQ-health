@@ -153,7 +153,7 @@ check_result() {
     fi
 }
 
-OUTPUT=$(run_log_viewer_classification_test <<'JS_SCRIPT'
+OUTPUT=$(run_log_viewer_classification_test "$RUN_JS" <<'JS_SCRIPT'
 // Test: MemoryMonitor WARNING line should be classified as normal
 {
     const line = "[MemoryMonitor] Heap: 180 MB / 217 MB (82.7%) [WARNING]";

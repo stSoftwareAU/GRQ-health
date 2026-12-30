@@ -6,7 +6,7 @@ extract_log_viewer_script() {
     sed -n '/<script>/,/<\/script>/p' "$log_viewer" | sed '1d;$d'
 }
 
-# Read assertions from stdin and run them beside the page's real inline script.
+# Read assertions from stdin and run them with the supplied JavaScript runner.
 run_log_viewer_classification_test() {
     {
         cat <<'JS'
@@ -25,5 +25,5 @@ function renderedLineClass(line) {
 }
 JS
         cat
-    } | "$RUN_JS" -
+    } | "$1" -
 }

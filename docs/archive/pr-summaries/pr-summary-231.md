@@ -6,6 +6,9 @@ are deleted, and the XSS suite shares its script extractor with them.
 MemoryMonitor cases now include error and emoji signals with genuine-issue
 controls. Closes #231.
 
+The classification helper receives the JavaScript runner as an explicit
+argument, so ShellCheck sees both suites use their configured runner.
+
 The branch also carries the existing test-only prerequisite from PR #237 to
 remove a live-host-log dependency that made the quality gate fail (#236).
 
@@ -85,10 +88,17 @@ flowchart LR
   production classification failure was reproduced or claimed.
 - `bash -n`, `shellcheck -S warning` on the changed shell files and
   `git diff --check`: **passed**.
+- CI repair for PR #238: `shellcheck -S warning
+  tests/test-log-viewer-classification.sh tests/test-memory-monitor-exclusion.sh`
+  reproduced SC2034 on both `RUN_JS` assignments. Passing the runner explicitly
+  to the shared helper clears both warnings; all 19 classification and 15
+  MemoryMonitor cases still pass with unchanged assertions.
 - Targeted `markdownlint-cli2 --no-globs` on README and this summary: **passed**.
-- `timeout 900 ./quality.sh < /dev/null`: **passed**, 90 of 90 checks after
-  the count and fixture repairs. This also reran the named suites on the final
-  implementation.
+- CI repair: `timeout 1050 ./quality.sh < /dev/null`: **failed**, 89 of 90
+  checks passed. All named suites and repository-wide ShellCheck passed.
+  `test-markdown-lint` reports MD037 in worker-generated Graft Markdown under
+  `.git/worktrees/GRQ-health1/graft/`; no repository lint exclusions were added.
+  Targeted Markdown lint on this summary passed.
 
 ## Merge verification
 
@@ -96,4 +106,5 @@ GitHub CI and routine independent review remain pending.
 
 ## Not checked and remaining risks
 
-macOS execution was not checked. No known implementation gaps remain.
+macOS execution was not checked. The unrelated worker-generated Markdown
+failure remains; GitHub CI has not yet verified the repair.
