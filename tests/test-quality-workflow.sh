@@ -235,18 +235,20 @@ check("missing quality output fails Quality", workflow_gate(missing_output)[0], 
 
 # YAML layout does not change which command executes; comments and echoing a
 # command must not count as executing it.
+missing_command = ["quality.sh must run once, after the browser is installed",
+                   "a failing quality.sh must fail the job"]
 for name, command, expected in (
-    ("block scalar and comment block", "./quality.sh < /dev/null", True),
-    ("commented-out command", "# ./quality.sh < /dev/null\ntrue", False),
-    ("command inside a string", 'echo "./quality.sh < /dev/null"', False),
-    ("disabled command", "if false; then ./quality.sh < /dev/null; fi", False),
+    ("block scalar and comment block", "./quality.sh < /dev/null", []),
+    ("commented-out command", "# ./quality.sh < /dev/null\ntrue", missing_command),
+    ("command inside a string", 'echo "./quality.sh < /dev/null"', missing_command),
+    ("disabled command", "if false; then ./quality.sh < /dev/null; fi", missing_command),
 ):
     text = path.read_text().replace(
         "        run: ./quality.sh < /dev/null",
         "        # First comment\n        # Second comment\n        run: |\n" +
         "\n".join("          " + line for line in command.splitlines()),
     )
-    check(name, problems(yaml.safe_load(text)) == [], expected)
+    check(name, problems(yaml.safe_load(text)), expected)
 
 for result, outcome in (("success", "success"), ("failure", "success"), ("cancelled", "success"),
                         ("skipped", ""), ("success", "skipped"), ("success", "failure"),
@@ -259,11 +261,20 @@ for result, outcome in (("success", "success"), ("failure", "success"), ("cancel
               f"job={result}, tests={outcome}" in diagnostic, True)
 
 if "required-quality" in real["jobs"]:
-    for setting, value in (("if", None), ("if", "${{ success() }}"), ("needs", []),
-                           ("name", "renamed"), ("continue-on-error", True)):
+    for setting, value, reason in (
+        ("if", None, "Quality must run even when its dependency is skipped"),
+        ("if", "${{ success() }}", "Quality must run even when its dependency is skipped"),
+        ("needs", [], "Quality must run even when its dependency is skipped"),
+        ("name", "renamed", "the required context must be Quality"),
+        ("continue-on-error", True, "unsupported Quality job setting"),
+        ("permissions", {"contents": "write"}, "Quality needs a bounded, read-only GitHub runner"),
+        ("timeout-minutes", 0, "Quality needs a bounded, read-only GitHub runner"),
+        ("steps", [], "Quality must execute its gate"),
+        ("steps", [{"uses": "unhandled/action@v1"}], "unsupported Quality step setting"),
+    ):
         changed = copy.deepcopy(real)
         changed["jobs"]["required-quality"][setting] = value
-        check(f"unsafe gate setting {setting}={value!r}", gate_result(changed)[0], "invalid")
+        check(f"unsafe gate setting {setting}={value!r}", gate_result(changed), ("invalid", reason))
 
 sys.exit(1 if failures else 0)
 PY
