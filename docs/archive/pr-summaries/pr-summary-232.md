@@ -1,10 +1,8 @@
 ## Summary
 
-The branch adds a fail-closed `Quality` check after the pull-request job that
-runs `./quality.sh`. It passes only when both the upstream job and the test
-step succeed. Behavioral tests cover failing, cancelled, skipped and missing
-results. The README supplies an administrator command to require this check
-without dropping existing ruleset settings.
+The base branch already has the fail-closed `Quality` check that follows the
+job running `./quality.sh`. This change adds a README administrator command to
+require that check without dropping existing ruleset settings.
 
 Both live rulesets still omit `Quality`, so this delivery does not yet make
 the suite block merging. The shell login cannot administer the repository;
@@ -12,9 +10,10 @@ the connected GitHub app reports administrator permissions but exposes no
 ruleset-update tool. The required setting and blocked-merge verification
 remain outstanding.
 
-The branch also adds a narrowly scoped Gitleaks exemption for scorer cache
-stamps. This retry fixes its loading and adds a real scan regression test.
-The base diff includes merged test prerequisites from #231 and #236.
+It also adds a narrowly scoped Gitleaks exemption for scorer cache stamps,
+loads it in the Gitleaks workflow and tests it with real scans. CI's Gitleaks
+8.27.2 silently dropped the first form of the exemption, so the stamp was
+still reported there; the exemption now hangs off the rule it narrows.
 
 Part of #232
 
@@ -34,10 +33,15 @@ Part of #232
 - The Gitleaks workflow must explicitly load `.github/gitleaks.toml`; that
   location is not automatically discovered. The configuration extends all
   default rules and exempts only `generic-api-key` findings whose path is
-  `docs/<HOST>/node-scorer.log` and whose line matches the scorer's
-  `Fresh scoring reuse key inputs: stamp=<12 lowercase hex> model=` message.
-  The stamp identifies cached scoring inputs; it is a content hash rather
-  than an authentication credential. Other credential lines remain findings.
+  `docs/<HOST>/node-scorer.log` and whose matched text is exactly
+  `key inputs: stamp=<12 lowercase hex>`. The stamp identifies cached scoring
+  inputs; it is a content hash rather than an authentication credential.
+  Another credential in the log, including on the same line, remains a finding.
+- The allowlist is attached to the `generic-api-key` rule, not listed at the
+  top level with `targetRules`. In Gitleaks 8.27.2, `extendDefault` increments
+  a global depth counter that the root config then tests for zero before
+  attaching targeted allowlists, so with `useDefault` they are dropped without
+  an error. Version 8.30.1 attaches them, which is why local runs passed.
 
 ### Undiscoverable Facts
 
@@ -67,12 +71,13 @@ surface changed.
 - The latest checks on PR #239 report `Quality` as not required.
 - The original workflow scan was reproduced on a fixture commit: a scorer
   stamp alone failed with `generic-api-key` because the configuration was
-  ignored. The scan now explicitly loads the exemption; its regression test
-  reports another `generic-api-key` in the same log.
-- The merged #231 tests execute the real log viewer renderer through a shared
-  script extractor. The #236 prerequisite replaces a changing published log
-  with an embedded scanner fixture. These prerequisite changes are present
-  in the base diff and are not new work in this retry.
+  ignored. The scan now explicitly loads the exemption.
+- The `gitleaks` check then failed in CI (8.27.2) on the fixture case
+  `stamp passes`. Replacing the configuration with the defaults alone, under
+  8.30.1, prints the same failure line.
+- With the exemption matching the whole line, a second credential on a stamp
+  line produced no finding. The new fixture case failed before the exemption
+  was narrowed to the matched text and passes after.
 
 ## Acceptance Criteria
 
@@ -82,7 +87,6 @@ surface changed.
 - **partial** — A failing test must make that check fail and block merging; a missing or skipped quality run must not satisfy the merge gate. — evidence: `tests/test-quality-workflow.sh` and PR #239 run `52772304365` — reviewer: partial — reason: failing, missing, skipped and cancelled results fail the gate, but the repository does not enforce it for merging.
 - **partial** — Verify this with a pull request containing a deliberately failing test. — evidence: PR #239, failed run `52772304365` and restored passing run `52773225830` — reviewer: partial — reason: both checks failed on the deliberate failure, but a non-draft, up-to-date pull request blocked by required `Quality` has not been observed.
 - **unrequested** — Gitleaks cache-stamp exemption and its regression test. — reviewer: unrequested — reason: the false positive was encountered during this issue; the pre-PR verifier requires the exemption to be loaded, tested and disclosed.
-- **unrequested** — Merged log-viewer and scanner test prerequisites from #231 and #236. — reviewer: unrequested — reason: inherited from the milestone branch and needed to run the shared quality suite reliably.
 
 ## Standards Review
 
@@ -93,25 +97,19 @@ checked the README conventions and `SECURITY.md`, then re-reviewed the final
 code and updated disclosure.
 
 - **violation** — SECURITY.md requires a false-positive rule exemption to be explained in the PR. — evidence: `docs/archive/pr-summaries/pr-summary-232.md` — reason: fixed in this diff
-- **clean** — README behavior-test and action-pinning conventions; bounded read-only Quality/Gitleaks jobs, scoped default-preserving exemption and six real committed-fixture scans.
+- **clean** — README behavior-test and action-pinning conventions; bounded read-only Gitleaks job and scoped default-preserving exemption.
 
 ## Test Plan
 
-- `tests/test-quality-workflow.sh < /dev/null`: passed all 50 behavioral and
-  control assertions in this retry, also independently run by the Spec reviewer.
-- `tests/gitleaks-config.sh < /dev/null`: passed six actual-scan fixture cases,
-  independently repeated by both reviewers. The workflow runs this helper
-  after installing Gitleaks; it is separate from `quality.sh` so the suite does
-  not acquire a local Gitleaks requirement. Stamp-only commits pass; another
-  credential in the same log, nonmatching paths and another rule still fail.
+- `tests/gitleaks-config.sh < /dev/null`: passed seven actual-scan fixture
+  cases. The workflow runs this helper after installing Gitleaks; it is
+  separate from `quality.sh` so the suite does not acquire a local Gitleaks
+  requirement. Stamp-only commits pass; another credential in the same log or
+  on the same line, nonmatching paths and another rule still fail.
+- The workflow's range scan with this configuration: no leaks found.
 - Local Gitleaks execution used version **8.30.1**. CI remains pinned to
-  **8.27.2** and will run the same regression helper. Attempts to download
-  8.27.2 locally returned HTTP 403; that version was not executed here.
-- Existing Gitleaks workflow/scan-assertion, PR branch-filter/concurrency,
-  strict-mode and job-timeout tests passed with stdin from `/dev/null`.
-- Shell syntax, ShellCheck and `git diff --check`: passed.
-- `markdownlint-cli2` on repository Markdown: passed, 0 issues in 48 files.
-- `./quality.sh < /dev/null`: passed, **90 of 90** checks.
+  **8.27.2** and runs the same regression helper. Downloading 8.27.2 returned
+  HTTP 403, so that version was not executed here; its rule-allowlist merge
+  and matching were checked against the `v8.27.2` source.
 - Not done: ruleset updates and a non-draft, up-to-date failing pull request
-  blocked by required `Quality`. This retry creates no pull request and pushes
-  no branch.
+  blocked by required `Quality`.

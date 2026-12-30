@@ -31,6 +31,8 @@ cases = [
     ("stamp passes", "docs/HOST/node-scorer.log", stamp, set()),
     ("other credential in the same log fails", "docs/HOST/node-scorer.log",
      stamp + credential, {("generic-api-key", 2)}),
+    ("other credential on the stamp line fails", "docs/HOST/node-scorer.log",
+     stamp.rstrip() + " " + credential, {("generic-api-key", 1)}),
     ("stamp in another log fails", "docs/HOST/other.log", stamp,
      {("generic-api-key", 1)}),
     ("stamp outside docs fails", "logs/HOST/node-scorer.log", stamp,
