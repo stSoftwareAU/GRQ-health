@@ -1,0 +1,41 @@
+name: Quality
+
+on:
+  # No branches: filter — a bare pull_request trigger runs on every PR target,
+  # including milestone/<slug> (issue #192).
+  pull_request:
+
+# Cancel a superseded run when a new commit is pushed to the same PR
+# branch (issue #187). Keying the group on github.ref keeps each branch in
+# its own group, so concurrent PRs never cancel each other's runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    # A browser download, then a gate that takes about a minute. Caps a hung
+    # run below GitHub's 360-minute default (issue #188).
+    timeout-minutes: 15
+    steps:
+      # actions/checkout v7.0.1 — pinned to commit SHA per supply-chain policy
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # quality.sh must pass on a machine without Deno (issue #229), which this
+      # job can only show while the runner has none.
+      - name: Check the runner has no Deno
+        run: |
+          set -euo pipefail
+          if command -v deno; then
+            echo "::error::This runner has Deno, so a pass here would not show that quality.sh works without it"
+            exit 1
+          fi
+      - name: Install Chromium (pinned, checksum-verified)
+        run: ./helpers/install-chromium.sh
+      - name: Run quality.sh
+        run: ./quality.sh < /dev/null

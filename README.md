@@ -904,6 +904,7 @@ Test protocol: JS prints `TEST_RESULT:<name>:<PASS|FAIL>:<detail>`, the shell ha
 ### Test File Conventions
 
 - Test files: `tests/test-*.sh` (run by `quality.sh`)
+- `.github/workflows/quality.yml` runs `quality.sh` on pull requests, on a GitHub runner without Deno; the job fails if it finds Deno there
 - Helper files: `tests/*.sh` without the `test-` prefix (not run as tests)
 - CSS tests: Extract CSS property values with `sed` and compare directly
 
