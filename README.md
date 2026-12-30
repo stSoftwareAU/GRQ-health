@@ -913,9 +913,27 @@ Test protocol: JS prints `TEST_RESULT:<name>:<PASS|FAIL>:<detail>`, the shell ha
 ### Test File Conventions
 
 - Test files: `tests/test-*.sh` (run by `quality.sh`)
-- `.github/workflows/quality.yml` runs `quality.sh` on pull requests, on a GitHub runner without Deno; the job fails if it finds Deno there
+- `.github/workflows/quality.yml` runs `quality.sh` on pull requests, on a GitHub
+  runner without Deno; the job fails if it finds Deno there. Its dependent
+  **Quality** check runs even if the upstream job is skipped and passes only
+  when both the job and the test step succeed.
 - Helper files: `tests/*.sh` without the `test-` prefix (not run as tests)
 - CSS tests: Extract CSS property values with `sed` and compare directly
+
+### Required Quality Check
+
+The **Develop** and **Vibe Coder milestone branches** rulesets must require the
+exact check context `Quality`, from GitHub Actions (app ID `15368`), alongside
+their existing checks. The workflow's `quality` job runs the suite; its
+`required-quality` job publishes the stable `Quality` context and rejects failed,
+cancelled, skipped or missing upstream results. Once the context is required,
+a missing workflow leaves it pending. A skipped job by itself can satisfy
+GitHub's status requirements, which is why the dependent gate uses `always()`
+and checks the test step's outcome too.
+
+Adding the workflow does not configure repository rulesets. Updating those
+settings requires repository rules access; see the remaining configuration and
+observed CI evidence in [the Issue #232 record](docs/archive/pr-summaries/pr-summary-232.md).
 
 ### What NOT to Do in Tests
 
