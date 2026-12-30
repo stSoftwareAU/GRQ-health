@@ -7,6 +7,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_SH="$SCRIPT_DIR/../run.sh"
 RUN_JS="$SCRIPT_DIR/run-js.py"
+# shellcheck source=tests/log-viewer-script.sh
+source "$SCRIPT_DIR/log-viewer-script.sh"
 
 echo "Testing Issue #61: MemoryMonitor exclusion from error scanning"
 echo "==============================================================="
@@ -151,76 +153,44 @@ check_result() {
     fi
 }
 
-OUTPUT=$("$RUN_JS" - <<'JS_SCRIPT'
-// Extract classification logic matching log-viewer.html processLogContent
-function classifyLine(line) {
-    const isStackTraceLine = /^\s+at /.test(line);
-    const isCStackTraceLine = /^\s+\d+\s+[^\s]+\s+0x[0-9a-fA-F]+/.test(line);
-
-    // Exclude MemoryMonitor lines from warning/error classification
-    if (line.includes('[MemoryMonitor]')) {
-        return 'normal';
-    }
-
-    if (line.includes('ERROR') ||
-        line.includes('Exception') ||
-        line.startsWith('Error:') ||
-        /Discovery failed for .+ after .+: Error:/.test(line) ||
-        /\bfailed\b.*Error:/.test(line) ||
-        /Fatal JavaScript out of memory/.test(line) ||
-        /==== C stack trace/.test(line) ||
-        /Fatal error/.test(line)) {
-        return 'error-line';
-    } else if (line.includes('\u274C')) {  // ❌
-        return 'error-line';
-    } else if (isStackTraceLine || isCStackTraceLine) {
-        return 'stack-trace-line';
-    } else if (line.includes('WARNING') || line.includes('Warning:') || line.includes('\u26A0\uFE0F')) {  // ⚠️
-        return 'warning-line';
-    } else if (line.includes('DEBUG:')) {
-        return 'debug-line';
-    } else {
-        return 'normal';
-    }
-}
-
+OUTPUT=$(run_log_viewer_classification_test "$RUN_JS" <<'JS_SCRIPT'
 // Test: MemoryMonitor WARNING line should be classified as normal
 {
     const line = "[MemoryMonitor] Heap: 180 MB / 217 MB (82.7%) [WARNING]";
-    const cls = classifyLine(line);
-    if (cls === "normal") {
+    const cls = renderedLineClass(line);
+    if (cls === "") {
         console.log("TEST_RESULT:memmon-warning-normal:PASS:MemoryMonitor WARNING classified as normal");
     } else {
-        console.log("TEST_RESULT:memmon-warning-normal:FAIL:expected normal, got " + cls);
+        console.log("TEST_RESULT:memmon-warning-normal:FAIL:expected no classification class, got " + cls);
     }
 }
 
 // Test: MemoryMonitor CRITICAL line should be classified as normal
 {
     const line = "[MemoryMonitor] Heap: 1581 MB / 1649 MB (95.9%) [CRITICAL]";
-    const cls = classifyLine(line);
-    if (cls === "normal") {
+    const cls = renderedLineClass(line);
+    if (cls === "") {
         console.log("TEST_RESULT:memmon-critical-normal:PASS:MemoryMonitor CRITICAL classified as normal");
     } else {
-        console.log("TEST_RESULT:memmon-critical-normal:FAIL:expected normal, got " + cls);
+        console.log("TEST_RESULT:memmon-critical-normal:FAIL:expected no classification class, got " + cls);
     }
 }
 
 // Test: MemoryMonitor Warning-level response should be classified as normal
 {
     const line = "[MemoryMonitor] Warning-level response: reduced activation cache cap from 100 to 50";
-    const cls = classifyLine(line);
-    if (cls === "normal") {
+    const cls = renderedLineClass(line);
+    if (cls === "") {
         console.log("TEST_RESULT:memmon-warning-response:PASS:MemoryMonitor warning response classified as normal");
     } else {
-        console.log("TEST_RESULT:memmon-warning-response:FAIL:expected normal, got " + cls);
+        console.log("TEST_RESULT:memmon-warning-response:FAIL:expected no classification class, got " + cls);
     }
 }
 
 // Test: Real WARNING line should STILL be classified as warning
 {
     const line = "WARNING: Disk space running low";
-    const cls = classifyLine(line);
+    const cls = renderedLineClass(line);
     if (cls === "warning-line") {
         console.log("TEST_RESULT:real-warning-still-flagged:PASS:real WARNING still classified as warning");
     } else {
@@ -231,11 +201,26 @@ function classifyLine(line) {
 // Test: Real ERROR line should STILL be classified as error
 {
     const line = "ERROR: Something went wrong";
-    const cls = classifyLine(line);
+    const cls = renderedLineClass(line);
     if (cls === "error-line") {
         console.log("TEST_RESULT:real-error-still-flagged:PASS:real ERROR still classified as error");
     } else {
         console.log("TEST_RESULT:real-error-still-flagged:FAIL:expected error-line, got " + cls);
+    }
+}
+// Excluded lines contain the same signals as their genuine-issue controls.
+for (const [name, line, expected] of [
+    ["memmon-error-normal", "[MemoryMonitor] ERROR: Something went wrong", ""],
+    ["memmon-failure-normal", "[MemoryMonitor] ❌ Failed to free enough memory", ""],
+    ["real-failure-still-flagged", "❌ Failed to free enough memory", "error-line"],
+    ["memmon-warning-emoji-normal", "[MemoryMonitor] ⚠️ High memory usage detected (85.2%)", ""],
+    ["real-warning-emoji-still-flagged", "⚠️ High memory usage detected (85.2%)", "warning-line"],
+]) {
+    const cls = renderedLineClass(line);
+    if (cls === expected) {
+        console.log(`TEST_RESULT:${name}:PASS:rendered class ${JSON.stringify(cls)}`);
+    } else {
+        console.log(`TEST_RESULT:${name}:FAIL:expected ${JSON.stringify(expected)}, got ${JSON.stringify(cls)}`);
     }
 }
 JS_SCRIPT
