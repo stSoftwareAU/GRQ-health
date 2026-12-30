@@ -1,0 +1,20 @@
+# Keep every default gitleaks rule; this file only adds exemptions.
+[extend]
+useDefault = true
+
+# The scorer logs `key inputs: stamp=<12 hex>` to show which inputs a cached
+# score was built from. The stamp is a content hash, not a credential, but
+# generic-api-key reads "key ...: <value>" as one. Path and match must both
+# hold, so another credential in these logs, even on the same line, is reported.
+#
+# The allowlist hangs off the rule: gitleaks 8.27.2, which CI runs, silently
+# drops a top-level `targetRules` allowlist when `useDefault` is set.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Scorer cache reuse-key stamp in published node-scorer logs"
+condition = "AND"
+paths = ['''^docs/[^/]+/node-scorer\.log$''']
+regexTarget = "match"
+regexes = ['''^key inputs: stamp=[0-9a-f]{12} ?$''']

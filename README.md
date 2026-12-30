@@ -931,9 +931,59 @@ a missing workflow leaves it pending. A skipped job by itself can satisfy
 GitHub's status requirements, which is why the dependent gate uses `always()`
 and checks the test step's outcome too.
 
-Adding the workflow does not configure repository rulesets. Updating those
-settings requires repository rules access; see the remaining configuration and
-observed CI evidence in [the Issue #232 record](docs/archive/pr-summaries/pr-summary-232.md).
+Adding the workflow does not configure the rulesets. A repository administrator
+does that by running the command below. It adds `Quality` to each ruleset, keeps
+every other setting, and is safe to run again.
+
+Order matters. A pull request whose branch and base both lack the
+`required-quality` job never reports `Quality`, so requiring it would block that
+pull request. The command therefore updates the milestone ruleset first and
+stops before the **Develop** ruleset until `Develop` itself carries the job. Run
+it again after the job lands there. Merge `Develop` into any milestone branch
+that was cut before then.
+
+```bash
+bash -euo pipefail <<'EOF'
+repo=repos/stSoftwareAU/GRQ-health
+
+require_quality() {
+    local ruleset payload
+    ruleset="$(gh api "$repo/rulesets/$1")"
+    payload="$(jq '
+        if has("bypass_actors") then .
+        else error("bypass_actors is hidden: use a repository administrator login") end
+        | {name, target, enforcement, conditions, bypass_actors, rules}
+        | (.rules[] | select(.type == "required_status_checks")
+            | .parameters.required_status_checks)
+          |= (map(select(.context != "Quality"))
+              + [{context: "Quality", integration_id: 15368}])' <<<"$ruleset")"
+    gh api --method PUT "$repo/rulesets/$1" --input - <<<"$payload"
+}
+
+require_quality 21913292 # Vibe Coder milestone branches
+
+workflow="$(gh api -H 'Accept: application/vnd.github.raw' \
+    "$repo/contents/.github/workflows/quality.yml?ref=Develop")"
+if ! grep -q '^  required-quality:' <<<"$workflow"; then
+    echo "Develop does not publish Quality yet: its ruleset was left unchanged" >&2
+    exit 1
+fi
+require_quality 16791731 # Develop
+EOF
+```
+
+Then prove that it blocks a merge: open a pull request with a deliberately
+failing test, bring it up to date with its base, mark it ready for review, and
+confirm that `Quality` is the required check that failed:
+
+```bash
+gh pr checks <number> --repo stSoftwareAU/GRQ-health --required
+gh pr view <number> --repo stSoftwareAU/GRQ-health --json isDraft,mergeStateStatus
+```
+
+`mergeStateStatus` must be `BLOCKED` with `isDraft` false, because a draft is
+blocked whatever its checks say. The CI evidence observed so far is in
+[the Issue #232 record](docs/archive/pr-summaries/pr-summary-232.md).
 
 ### What NOT to Do in Tests
 

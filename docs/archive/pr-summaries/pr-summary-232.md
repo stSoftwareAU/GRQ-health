@@ -7,10 +7,25 @@ permission overrides as well as writable workflow permissions. Ruleset
 enforcement remains unconfigured: the shell credential cannot update either
 ruleset, and the GitHub connector has no ruleset-editing tool.
 
+The milestone base also carries the README administrator command to require
+that check without dropping existing ruleset settings.
+
+Both live rulesets still omit `Quality`, so this delivery does not yet make
+the suite block merging. The shell login cannot administer the repository;
+the connected GitHub app reports administrator permissions but exposes no
+ruleset-update tool. The required setting and blocked-merge verification
+remain outstanding.
+
+The milestone base also carries a narrowly scoped Gitleaks exemption for scorer
+cache stamps, loads it in the Gitleaks workflow and tests it with real scans. CI's Gitleaks
+8.27.2 silently dropped the first form of the exemption, so the stamp was
+still reported there; the exemption now hangs off the rule it narrows.
+
 Part of #232
 
 Merge refresh for verification PR #239: the milestone base already contains the
-workflow, gate, documentation and permission regression tests described below.
+workflow, gate, documentation, permission regression tests and Gitleaks changes
+described below.
 The merged diff against that base only refreshes this archive; those behaviours
 are preserved, not newly delivered by this PR. Evidence and review verdicts below
 record earlier runs, not checks performed during this conflict resolution.
@@ -19,23 +34,51 @@ record earlier runs, not checks performed during this conflict resolution.
 
 ### Intent and Rationale
 
-- PR #233 already runs the Deno-free suite on pull requests. The remaining code change is a dependent check that cannot pass merely because its upstream job was skipped.
+- The remaining enforcement work is a repository setting and live merge-block
+  verification. Requiring `Quality` before the base carries its job can leave
+  existing pull requests waiting for a context they cannot publish.
+- The command now lives in the README, because this file is replaced by each pull request for the issue.
 
 ### Essential Design Decisions
 
-- Preserve the existing unrestricted PR trigger, Chromium installer, Deno refusal, timeout, concurrency and verified checkout pin. `Quality` uses `always()` and requires both `needs.quality.result` and the test step's outcome to equal `success`.
-- The exact required context is case-sensitive `Quality`, from GitHub Actions app `15368`; the existing `quality` context remains the suite's job. Both repository rulesets must retain their five existing required checks.
-- This is CI-only work; the application version is unchanged, matching PR #233's scope.
+- The command updates the milestone ruleset first and stops before the `Develop` ruleset until `Develop` carries the `required-quality` job. Running it again is safe.
+- It refuses to write when GitHub hides `bypass_actors`, which it does for a login without administrator access, so a payload that leaves the bypass list out is never sent.
+- The Gitleaks workflow must explicitly load `.github/gitleaks.toml`; that
+  location is not automatically discovered. The configuration extends all
+  default rules and exempts only `generic-api-key` findings whose path is
+  `docs/<HOST>/node-scorer.log` and whose matched text is exactly
+  `key inputs: stamp=<12 lowercase hex>`. The stamp identifies cached scoring
+  inputs; it is a content hash rather than an authentication credential.
+  Another credential in the log, including on the same line, remains a finding.
+- The allowlist is attached to the `generic-api-key` rule, not listed at the
+  top level with `targetRules`. In Gitleaks 8.27.2, `extendDefault` increments
+  a global depth counter that the root config then tests for zero before
+  attaching targeted allowlists, so with `useDefault` they are dropped without
+  an error. Version 8.30.1 attaches them, which is why local runs passed.
 
-### Undiscoverable Facts
+### Undiscoverable Facts (historical observations)
 
 - Intent revalidation: review — reviewed Develop@7a0f92261a11, milestone/229-serve-the-dashboard-and-run-its-script-checks@227773c878c7 — since 2026-12-29T21:33:49Z (issue opened) — 2 overlapping, 0 cited by an owner, 0 delivered by this issue. Classification: **partially superseded**. Read commit `e2563d2d65da` / PR #230 and PR #233's merge `974aaa558379`: they supply Chromium-based checks and the PR workflow. No `INTENT.md` exists at the inspected head.
 - Initial and retried ruleset PUTs (retry on 2026-12-30) returned `gh: Not Found (HTTP 404)`. The shell credential reports `admin: false`, `maintain: false`, `push: true`. The GitHub connector reports admin access but exposes no ruleset-editing tool. Read-back confirmed both rulesets unchanged, with only their five existing required checks and no `Quality` context.
 - The deliberately failing revision of verification PR #239 reported `Quality` as `FAILURE` and `isRequired: false`, while the five existing required checks were successful and required. Its draft `BLOCKED` state does not prove merge enforcement.
+- Intent revalidation: review — reviewed Develop@da2d258906cf, milestone/229-serve-the-dashboard-and-run-its-script-checks@1eb1aad1bba5 — since 2026-12-29T21:33:49Z (issue opened) — 2 overlapping, 0 cited by an owner, 0 delivered by this issue. Classification: **partially superseded**. PR #230 (`e2563d2d65da`) made the suite run without Deno, PR #233 (`974aaa558379`) added the pull-request workflow and PR #240 (`aceaeb6332d8`) added the fail-closed `Quality` check. No `INTENT.md` exists.
+- Rechecked on 2026-12-30: the shell login reports `admin: false` and
+  `maintain: false`. Rulesets `16791731` (Develop) and `21913292` (milestone
+  branches) are active and require only `gitleaks`, `markdownlint`,
+  `dependency-review`, `semgrep` and `shellcheck`. Both hide `bypass_actors`.
+  No ruleset write was attempted in this retry.
+- The connected GitHub app reports `admin: true`, but its available tools
+  cannot update rulesets. Its permissions do not make the shell login an
+  administrator.
+- The inspected base, `origin/Develop@a8d94a9b2013`, runs the suite but lacks
+  `required-quality`. PR #239 is still draft and behind its base; its latest
+  required-check list excludes `Quality`.
 
 ## Evidence
 
-CI-only change; no visual surface changed.
+The historical workflow, test, documentation and secret-scan changes below are
+already on the milestone base; this merge changes only this archive. No visual
+surface changed.
 
 ```mermaid
 flowchart LR
@@ -48,23 +91,47 @@ flowchart LR
     F --> S
 ```
 
-- #232: No pull-request workflow runs quality.sh, so the test suite never gates a merge.
+- Original #232 report: no pull-request workflow ran quality.sh, so the test suite never gated a merge. The workflow and gate are now present; required-check enforcement remains outstanding.
 - [Verification PR #239](https://github.com/stSoftwareAU/GRQ-health/pull/239) remains open and draft. [Failure run 52772304365](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52772304365) exercised a deliberately incorrect expectation in `tests/test-escape-html.sh`: `FAIL: ampersand — expected Deliberate Issue #232 failure, got Tom &amp; Jerry`. The suite reported 89/90 passing; both `quality` and `Quality` failed. The gate logged `Quality did not succeed: job=failure, tests=failure`.
 - The original escaping expectation was restored in verification commit `2f2ec283ae`; its focused test passed 8/8. In [recovery run 52773225830](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52773225830), all 90 checks passed, both `quality` and `Quality` succeeded, and the other five required checks passed. The workflow and original gate tests match the delivery; the subsequent permission regression cases are also retained in this merge.
 - Resolved `actions/checkout` tag `v7.0.1` through GitHub's commits API to the retained SHA `3d3c42e5aac5ba805825da76410c181273ba90b1`. Workflow and job tokens are read-only; checkout retains no credential, and gate results enter the shell through quoted environment variables.
+- The README command was extracted from the file and run with a `gh` wrapper that made real reads, supplied a sample `bypass_actors` list where stated, and captured writes instead of sending them:
+  - `bypass_actors` hidden, as it is for this login: stopped with `bypass_actors is hidden: use a repository administrator login`, exit 5, nothing written.
+  - Sample list supplied, real `Develop` workflow: wrote the milestone payload only, then `Develop does not publish Quality yet: its ruleset was left unchanged`, exit 1.
+  - Sample list supplied, `Develop` workflow replaced by this branch's: wrote both payloads, exit 0. Each differed from the live ruleset only by the added `Quality` context from app `15368`; the bypass list was carried through.
+- Earlier CI evidence, from draft verification PR #239: with a deliberately failing test, both `quality` and `Quality` failed in [run 52772304365](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52772304365); with the test restored, both passed in [run 52773225830](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52773225830).
+- The latest checks on PR #239 report `Quality` as not required.
+- The original workflow scan was reproduced on a fixture commit: a scorer
+  stamp alone failed with `generic-api-key` because the configuration was
+  ignored. The scan now explicitly loads the exemption.
+- The `gitleaks` check then failed in CI (8.27.2) on the fixture case
+  `stamp passes`. Replacing the configuration with the defaults alone, under
+  8.30.1, prints the same failure line.
+- With the exemption matching the whole line, a second credential on a stamp
+  line produced no finding. The new fixture case failed before the exemption
+  was narrowed to the matched text and passes after.
 
-## Acceptance Criteria
+## Acceptance Criteria (historical reviews)
 
 <!-- vibe-spec-review inputs="diff+issue-body" -->
 
 - **partial** — On every pull request, a required Quality CI check must run `./quality.sh`. — evidence: `.github/workflows/quality.yml`, `tests/test-quality-workflow.sh`, `tests/test-pr-workflow-branch-filters.sh` — reviewer: partial — reason: the Spec reviewer independently confirmed both rulesets still omit `Quality`; both configuration writes were refused, so the check runs but is not required. Repository rules write access is still needed to add `Quality` from app `15368` to both rulesets.
 - **partial** — A failing test must make that check fail and block merging; a missing or skipped quality run must not satisfy the merge gate. — evidence: `tests/test-quality-workflow.sh::failing tests fail Quality`, missing/skipped-outcome cases, failure run `52772304365`, recovery run `52773225830` — reviewer: partial — reason: failure and missing/skipped-outcome refusal are verified; merge blocking remains unenforced and unproved until both rulesets require `Quality`. Failed and absent check merge enforcement still need verification after configuration.
+- **partial** — On every pull request, a required Quality CI check must run `./quality.sh`. — evidence: `.github/workflows/quality.yml`, `tests/test-quality-workflow.sh` and live ruleset reads — reviewer: partial — reason: the unfiltered pull-request workflow runs the suite, but neither ruleset requires `Quality`.
+- **partial** — A failing test must make that check fail and block merging; a missing or skipped quality run must not satisfy the merge gate. — evidence: `tests/test-quality-workflow.sh` and PR #239 run `52772304365` — reviewer: partial — reason: failing, missing, skipped and cancelled results fail the gate, but the repository does not enforce it for merging.
+- **partial** — Verify this with a pull request containing a deliberately failing test. — evidence: PR #239, failed run `52772304365` and restored passing run `52773225830` — reviewer: partial — reason: both checks failed on the deliberate failure, but a non-draft, up-to-date pull request blocked by required `Quality` has not been observed.
+- **unrequested** — Gitleaks cache-stamp exemption and its regression test. — reviewer: unrequested — reason: the false positive was encountered during this issue; the pre-PR verifier requires the exemption to be loaded, tested and disclosed.
 
-## Standards Review
+## Standards Review (historical reviews)
 
 <!-- vibe-standards-review inputs="diff+CODING-STANDARDS.md" -->
 
-- **clean** — The Standards reviewer checked README testing conventions, sandboxed execution and specific negative assertions, read-only workflow and effective job permissions, bounded jobs, SHA-pinned checkout, disabled credential persistence, and quoted gate environment variables. No violations found on changed lines. `CODING-STANDARDS.md` is absent; this verdict covers the listed areas, not compliance with an unavailable document.
+No `CODING-STANDARDS.md` exists in this repository; the Standards reviewer
+checked the README conventions and `SECURITY.md`, then re-reviewed the final
+code and updated disclosure.
+
+- **violation** — SECURITY.md requires a false-positive rule exemption to be explained in the PR. — evidence: `docs/archive/pr-summaries/pr-summary-232.md` — reason: fixed in the base delivery and retained here
+- **clean** — README behaviour-test and action-pinning conventions; bounded read-only Gitleaks job and scoped default-preserving exemption.
 
 ## Test Plan (historical runs)
 
@@ -76,6 +143,21 @@ flowchart LR
 - `timeout 600 ./quality.sh < /dev/null`: passed on implementation head `7e75f27986`, 90 checks, 0 failures; the base summary also records a subsequent retry passing 90 checks with 0 failures.
 - Workflow result semantics follow [GitHub's contexts reference](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#needs-context); required-check handling follows [GitHub's protected-branch documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#require-status-checks-before-merging).
 
+- `tests/gitleaks-config.sh < /dev/null`: passed seven actual-scan fixture
+  cases. The workflow runs this helper after installing Gitleaks; it is
+  separate from `quality.sh` so the suite does not acquire a local Gitleaks
+  requirement. Stamp-only commits pass; another credential in the same log or
+  on the same line, nonmatching paths and another rule still fail.
+- The workflow's range scan with this configuration: no leaks found.
+- Local Gitleaks execution used version **8.30.1**. CI remains pinned to
+  **8.27.2** and runs the same regression helper. Downloading 8.27.2 returned
+  HTTP 403, so that version was not executed here; its rule-allowlist merge
+  and matching were checked against the `v8.27.2` source.
+- `./quality.sh < /dev/null`: passed, **90 of 90** checks, in a clean worktree
+  of the fix commit.
+- Not done: ruleset updates and a non-draft, up-to-date failing pull request
+  blocked by required `Quality`.
+
 ## Merge verification
 
 - Verification CI passed as recorded above. The delivery PR must pass its own required checks before merging; routine code review remains pending.
@@ -83,10 +165,12 @@ flowchart LR
 
 ## Remaining repository configuration
 
-The payload below was dry-tested against both fetched rulesets: it adds the
-exact context, preserves other settings and is idempotent. A repository rules
-administrator must apply it to the Develop ruleset `16791731` and milestone
-ruleset `21913292`, then verify merge enforcement as described below.
+The payload below records the earlier dry-tested proposal. It is retained as
+historical evidence, not the current administrator procedure: it can omit hidden
+`bypass_actors` and does not check whether Develop publishes `Quality`. Use the
+README command instead; it refuses hidden bypass settings and updates the
+milestone ruleset before checking Develop. The target rulesets remain Develop
+`16791731` and milestone `21913292`.
 
 ```bash
 set -euo pipefail
