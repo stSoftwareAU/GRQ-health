@@ -1,25 +1,25 @@
 // GRQ Health Dashboard Service Worker
-// Version: 1.1.35
+// Version: 1.1.36
 
 // Issue #213: the health data loader is shared with the dashboard so the
 // service worker syncs the same per-host documents the page reads. Versioned
 // like every other asset, so an updated worker cannot execute a stale loader.
-importScripts('./host-status.js?v=1.1.35', './log-retention.js?v=1.1.35');
+importScripts('./host-status.js?v=1.1.36', './log-retention.js?v=1.1.36');
 
-const CACHE_NAME = 'grq-health-v1.1.35';
-const STATIC_CACHE_NAME = 'grq-health-static-v1.1.35';
+const CACHE_NAME = 'grq-health-v1.1.36';
+const STATIC_CACHE_NAME = 'grq-health-static-v1.1.36';
 
 // Files to cache for offline functionality
 const STATIC_FILES = [
   './',
   './index.html',
   './log-viewer.html',
-  './log-retention.js?v=1.1.35',
-  './styles.css?v=1.1.35',
+  './log-retention.js?v=1.1.36',
+  './styles.css?v=1.1.36',
   './theme.css?v=1.1.20',
   './theme.js?v=1.1.20',
-  './host-status.js?v=1.1.35',
-  './dashboard.js?v=1.1.35',
+  './host-status.js?v=1.1.36',
+  './dashboard.js?v=1.1.36',
   './medical-check.png',
   './unhealthy.png',
   './manifest.json',
