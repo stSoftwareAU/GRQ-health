@@ -111,5 +111,7 @@ code and updated disclosure.
   **8.27.2** and runs the same regression helper. Downloading 8.27.2 returned
   HTTP 403, so that version was not executed here; its rule-allowlist merge
   and matching were checked against the `v8.27.2` source.
+- `./quality.sh < /dev/null`: passed, **90 of 90** checks, in a clean worktree
+  of the fix commit.
 - Not done: ruleset updates and a non-draft, up-to-date failing pull request
   blocked by required `Quality`.
