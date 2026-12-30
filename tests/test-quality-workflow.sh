@@ -60,6 +60,9 @@ def problems(workflow):
     if workflow["permissions"] != {"contents": "read"}:
         found.append("it must only read the repository")
     job = workflow["jobs"]["quality"]
+    # Job permissions replace workflow permissions rather than extending them.
+    if job.get("permissions", workflow["permissions"]) != {"contents": "read"}:
+        found.append("the quality job must only read the repository")
     steps = job["steps"]
     if job["runs-on"] != "ubuntu-latest":
         found.append("it must run on a GitHub-hosted runner")
@@ -221,6 +224,22 @@ def check(name, actual, expected):
     else:
         failures += 1
         print(f"  FAIL: {name}: expected {expected!r}, got {actual!r}")
+
+
+for name, permissions, expected in (
+    ("inherited read-only permissions", None, []),
+    ("explicit read-only job permissions", {"contents": "read"}, []),
+    ("writable contents override", {"contents": "write"}, ["the quality job must only read the repository"]),
+    ("write-all job permissions", "write-all", ["the quality job must only read the repository"]),
+    ("another writable scope", {"contents": "read", "issues": "write"},
+     ["the quality job must only read the repository"]),
+):
+    changed = copy.deepcopy(real)
+    if permissions is None:
+        changed["jobs"]["quality"].pop("permissions", None)
+    else:
+        changed["jobs"]["quality"]["permissions"] = permissions
+    check(name, problems(changed), expected)
 
 
 check("successful tests pass Quality", workflow_gate(real), ("success", ["install", "quality"]))
