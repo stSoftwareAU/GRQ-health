@@ -35,9 +35,11 @@ jobs:
           curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
             | tar -xz gitleaks
           sudo mv gitleaks /usr/local/bin/gitleaks
+      - name: Test the scoped Gitleaks exemption
+        run: ./tests/gitleaks-config.sh < /dev/null
       - name: Run Gitleaks
         # The branch name reaches the shell as an environment variable, never
         # as text pasted into the script, so a crafted name cannot run commands.
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: gitleaks detect --source . --log-opts="origin/${BASE_REF}..HEAD" --verbose --redact
+        run: gitleaks detect --config .github/gitleaks.toml --source . --log-opts="origin/${BASE_REF}..HEAD" --verbose --redact
