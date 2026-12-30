@@ -1,0 +1,15 @@
+# Keep every default gitleaks rule; this file only adds exemptions.
+[extend]
+useDefault = true
+
+# The scorer logs `key inputs: stamp=<12 hex>` to show which inputs a cached
+# score was built from. The stamp is a content hash, not a credential, but
+# generic-api-key reads "key ...: <value>" as one. All of rule, path and line
+# must match, so any other finding in these logs is still reported.
+[[allowlists]]
+description = "Scorer cache reuse-key stamp in published node-scorer logs"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^docs/[^/]+/node-scorer\.log$''']
+regexTarget = "line"
+regexes = ['''Fresh scoring reuse key inputs: stamp=[0-9a-f]{12} model=''']
