@@ -2,11 +2,12 @@
 # Test for Issue #34: XSS prevention in log-viewer.html
 # Verifies that hostname and filePath are escaped in innerHTML
 
-set -e
+set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_JS="$SCRIPT_DIR/run-js.py"
-LOG_VIEWER="$SCRIPT_DIR/../docs/log-viewer.html"
+# shellcheck source=tests/log-viewer-script.sh
+source "$SCRIPT_DIR/log-viewer-script.sh"
 # Issue #221: the page loads this before its inline script, so the tests must too.
 LOG_RETENTION_JS="$SCRIPT_DIR/../docs/log-retention.js"
 
@@ -25,11 +26,6 @@ pass_test() {
 fail_test() {
     echo "  FAIL: $1"
     FAIL_COUNT=$((FAIL_COUNT + 1))
-}
-
-# Extract the script block from log-viewer.html, stripping the tags
-extract_log_viewer_script() {
-    sed -n '/<script>/,/<\/script>/p' "$LOG_VIEWER" | sed '1d;$d'
 }
 
 # Test 1: Error path — hostname and error.message are escaped

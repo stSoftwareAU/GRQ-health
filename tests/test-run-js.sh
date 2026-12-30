@@ -133,7 +133,7 @@ ln -s "$BROWSER" "$INSTALLED"
 rc=0
 env -u CHROMIUM_PATH -u XDG_CACHE_HOME HOME="$TMP_DIR/home" \
     "$SCRIPT_DIR/test-memory-monitor-exclusion.sh" >"$TMP_DIR/memory-out" 2>&1 || rc=$?
-if [ "$rc" -eq 0 ] && grep -qFx 'Results: 10 passed, 0 failed' "$TMP_DIR/memory-out"; then
+if [ "$rc" -eq 0 ] && grep -qFx 'Results: 15 passed, 0 failed' "$TMP_DIR/memory-out"; then
     pass "both memory-monitor halves run with the browser in HOME's cache"
 else
     fail "memory-monitor checks with the browser in HOME's cache (status $rc)"

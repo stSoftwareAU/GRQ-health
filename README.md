@@ -899,6 +899,15 @@ run_js_test '
 '
 ```
 
+`tests/log-viewer-script.sh` shares inline-script extraction between
+`tests/test-log-viewer-classification.sh`, `tests/test-memory-monitor-exclusion.sh`
+and `tests/test-xss-log-viewer.sh`. The classification suites call the real
+`processLogContent` from `docs/log-viewer.html` through `tests/run-js.py` and
+assert the rendered line's class (no classification class for normal lines).
+They cover directory listings and `[MemoryMonitor]` messages containing error
+or warning signals, alongside genuine errors and warnings. The MemoryMonitor
+suite also checks `run.sh`'s scanner.
+
 Test protocol: JS prints `TEST_RESULT:<name>:<PASS|FAIL>:<detail>`, the shell harness parses these lines.
 
 ### Test File Conventions
