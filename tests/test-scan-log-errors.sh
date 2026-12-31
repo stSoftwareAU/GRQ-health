@@ -148,20 +148,24 @@ else
     fail_test "Clean log falsely flagged: $exception_summary"
 fi
 
-# Test 6: The actual GRQ-24 node-sloth.log should not have false positives
-echo "Test 6: GRQ-24 node-sloth.log from the issue has no false positives..."
-ISSUE_LOG="$SCRIPT_DIR/../docs/GRQ-24/node-sloth.log"
-if [ -f "$ISSUE_LOG" ]; then
-    cp "$ISSUE_LOG" "$WORK_DIR/logs/node.log"
-    scan_log_errors
+# Test 6: The issue's GRQ-24 log had both kinds of concurrency noise in one run.
+# The lines are kept here: docs/GRQ-24/node-sloth.log is republished after every
+# run, so reading it makes this test fail whenever that host has a real failure.
+echo "Test 6: Cache and git push noise in one run has no false positives..."
+cat > "$WORK_DIR/logs/node.log" << 'EOF'
+run_core pid=20689 start=Sat Mar  7 21:30:59 AEDT 2026
+./cleanup_cache.sh: line 48: .cache/last_cleanup-v2: No such file or directory
+ ! [rejected]            main -> main (fetch first)
+error: failed to push some refs to 'github.com:stSoftwareAU/GRQ-sampler.git'
+Git push failed - attempting conflict resolution
+Git push after conflict resolution succeeded.
+EOF
+scan_log_errors
 
-    if [ "$exception_count" -eq 0 ]; then
-        pass_test "GRQ-24 node-sloth.log correctly has zero errors (count=$exception_count)"
-    else
-        fail_test "GRQ-24 node-sloth.log falsely flagged: $exception_summary"
-    fi
+if [ "$exception_count" -eq 0 ]; then
+    pass_test "Cache and git push noise has zero errors (count=$exception_count)"
 else
-    echo "  SKIP: GRQ-24 node-sloth.log not found"
+    fail_test "Cache and git push noise falsely flagged: $exception_summary"
 fi
 
 # Summary
