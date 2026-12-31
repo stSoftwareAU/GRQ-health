@@ -935,6 +935,31 @@ Adding the workflow does not configure the rulesets. A repository administrator
 does that by running the command below. It adds `Quality` to each ruleset, keeps
 every other setting, and is safe to run again.
 
+Observed on 2026-12-30: both active rulesets still omit `Quality`. The milestone
+branch carries `required-quality`; `Develop` runs the suite but lacks that job.
+The available CLI credential has push access but no administration access, and
+GitHub hides `bypass_actors` from its ruleset responses. The command refuses
+those responses rather than risk replacing an unseen bypass list. Merge
+enforcement has not been demonstrated.
+
+Before updating the milestone ruleset, list its current targets and inspect the
+workflow on **each** matching branch. Repeat this check for a newly created
+milestone branch before relying on its required check:
+
+```bash
+gh api repos/stSoftwareAU/GRQ-health/branches --paginate \
+    --jq '.[] | select(.name | startswith("milestone/")) | .name'
+gh api --method GET -H 'Accept: application/vnd.github.raw' \
+    repos/stSoftwareAU/GRQ-health/contents/.github/workflows/quality.yml \
+    -f ref='<protected-target>'
+```
+
+Replace `<protected-target>` with each listed branch. Confirm the workflow has
+the `required-quality` job, including `name: Quality`, `always()`
+and the job/test outcome checks, before enabling enforcement on that target.
+The update command below automatically checks `Develop` for the job; the
+milestone preflight is a separate step.
+
 Order matters. A pull request whose branch and base both lack the
 `required-quality` job never reports `Quality`, so requiring it would block that
 pull request. The command therefore updates the milestone ruleset first and
@@ -982,7 +1007,15 @@ gh pr view <number> --repo stSoftwareAU/GRQ-health --json isDraft,mergeStateStat
 ```
 
 `mergeStateStatus` must be `BLOCKED` with `isDraft` false, because a draft is
-blocked whatever its checks say. The CI evidence observed so far is in
+blocked whatever its checks say. Confirm the branch is up to date and the other
+required checks pass, so a stale branch or another failed check does not stand
+in for proof that `Quality` blocks merging. Also check that an absent `Quality`
+context remains pending and a skipped upstream `quality` job makes the dependent
+`Quality` check fail. Restore the deliberate failure afterwards and retain the
+verification PR without merging it. These live checks remain unperformed;
+the local workflow tests exercise the gate's result handling.
+
+The CI evidence observed so far is in
 [the Issue #232 record](docs/archive/pr-summaries/pr-summary-232.md).
 
 ### What NOT to Do in Tests
