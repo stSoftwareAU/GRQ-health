@@ -937,7 +937,7 @@ every other setting, and is safe to run again.
 
 Observed on 2026-12-31: both active rulesets still omit `Quality`. The protected
 target `milestone/229-serve-the-dashboard-and-run-its-script-checks` at
-`44f3d4c02ceb8` carries `required-quality`; `Develop` at `e6f11d4002a6` runs
+`63a6aeac5384` carries `required-quality`; `Develop` at `11103a824cef` runs
 the suite but lacks that job. Promote the gate through the reviewed milestone
 merge before enabling its required context on `Develop`.
 The available CLI credential has push access but no administration access, and
@@ -1003,7 +1003,8 @@ EOF
 ```
 
 After configuring the rulesets, use a current, non-draft verification pull
-request. PR #239 was still draft and `BEHIND` on 2026-12-31; its successful
+request. PR #239 at `45cf1fe4a502` was still draft and `BEHIND` on
+2026-12-31, with 28 commits behind the inspected milestone tip. Its successful
 Quality run and five other passing required checks do not establish merge
 enforcement. PR lifecycle changes stay with the authorised workflow.
 

@@ -4,6 +4,8 @@ Refreshed the Quality enforcement record and README verification procedure.
 Added failing, absent, skipped and restored-run scenarios, revision comparison
 commands and the observed bypass caveat. The delivered workflow and tests are
 unchanged; required-check configuration and live enforcement remain external.
+This retry refreshes the protected-target observations, verifies the historical
+failure and restoration patches, and records independent reviewer verdicts.
 
 Part of #232
 
@@ -30,18 +32,22 @@ Part of #232
 
 ### Undiscoverable Facts
 
-- Intent revalidation: review — reviewed Develop@e6f11d4002a6, milestone/229-serve-the-dashboard-and-run-its-script-checks@b884b97dddc8 — since 2026-12-29T21:33:49Z (issue opened) — 2 overlapping, 0 cited by an owner, 0 delivered by this issue. Classification: **partially superseded**. Read commit `e2563d2d65da` and PR #230, plus merged PRs #240–#242 and their commits. No `INTENT.md` is tracked at this head; the Develop contents API also returned HTTP 404.
+- Prior intent revalidation: review — reviewed Develop@e6f11d4002a6, milestone/229-serve-the-dashboard-and-run-its-script-checks@b884b97dddc8 — since 2026-12-29T21:33:49Z (issue opened) — 2 overlapping, 0 cited by an owner, 0 delivered by this issue. Classification: **partially superseded**. That review covered commit `e2563d2d65da` and PR #230, plus merged PRs #240–#242 and their commits. No `INTENT.md` is tracked at this head.
 - Inspected on 2026-12-31: the sole protected milestone target at
-  `44f3d4c02ceb8` contains the dependent gate; Develop at `e6f11d4002a6` lacks
-  it. This checkout matched the fetched milestone tip before the documentation
-  edits. Both rulesets still require only gitleaks, markdownlint,
+  `63a6aeac5384` contains the dependent gate; Develop at `11103a824cef` lacks
+  it. The branch diff against the milestone changes only README.md and this
+  summary. Both rulesets still require only gitleaks, markdownlint,
   dependency-review, semgrep and shellcheck.
 - The CLI reports WRITE, with `admin: false` and `maintain: false`. Both ruleset
   responses omit `bypass_actors` and report `current_user_can_bypass: always`.
   No ruleset writes were attempted.
 - PR #239 at `45cf1fe4a502` is draft and `BEHIND`; comparison against the
-  inspected milestone tip reports `behind_by: 22`. Its Quality check succeeds
-  and comes from app `15368`, but is absent from `gh pr checks --required`.
+  inspected milestone tip reports `behind_by: 28`. Its Quality check succeeds
+  but is absent from `gh pr checks --required`.
+- The connected GitHub tools have no ruleset-update operation. The CLI lacks
+  administration access, and the user reserves pushes and PR creation for the
+  worker. No available authorised action completes the external configuration
+  or a new live verification experiment in this pass.
 
 ## Evidence
 
@@ -62,13 +68,17 @@ flowchart LR
 - PR #240 (`aceaeb6332d8`) adds the dependent gate in
   `.github/workflows/quality.yml`; PR #241 (`f966ecf84057`) documents the
   administrator update; PR #242 (`b884b97dddc8`) adds protected-target preflight.
-- Fresh metadata reads confirm both jobs failed in
+- Fresh commit and metadata reads confirm PR #239's deliberate fixture commit
+  `234947d46126` replaced the expected ampersand escape in
+  `tests/test-escape-html.sh` with `Deliberate Issue #232 failure`.
+  Both jobs failed at head `f9a267c29df6` in
   [run 52772304365](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52772304365)
-  and succeeded in
+  and succeeded after restoration commit `2f2ec283aec1` in
   [run 52773225830](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52773225830).
   The failure run's Chromium installer succeeded and its `Run quality.sh` step
-  failed. These are historical job/step conclusions, not a fresh deliberate
-  failure or merge-enforcement experiment.
+  failed. The restoration patch reverses the deliberate assertion change.
+  This historical CI experiment demonstrates failure propagation and recovery;
+  it does not establish required-check configuration or merge blocking.
 - Both jobs also succeed in PR #239's
   [run 52870744333](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52870744333).
   Its five required checks pass. Its draft and stale state, and the missing
@@ -76,14 +86,34 @@ flowchart LR
 
 ## Acceptance Criteria
 
-- **missing** — On every pull request, a required Quality CI check must run `./quality.sh`. — reason: external: the authorised milestone merge workflow must promote the existing dependent gate to Develop; a repository administrator must configure rulesets `21913292` and `16791731` using the README procedure with a visible bypass list. Both currently omit Quality.
-- **missing** — A failing test must make that check fail and block merging; a missing or skipped quality run must not satisfy the merge gate. — reason: external: after ruleset configuration, live failing, absent and skipped-run experiments must establish BLOCKED on a current non-draft PR for an actor subject to enforcement. Local gate tests pass but cannot prove GitHub merge enforcement.
-- **missing** — Verify this with a pull request containing a deliberately failing test. — reason: external: the authorised verification workflow must use a current non-draft PR after enforcement is configured, record the README matrix and restore verification changes without merging. Existing PR #239 remains draft and behind.
+<!-- vibe-spec-review inputs="diff+issue-body" -->
+
+- **partial** — On every pull request, a required Quality CI check must run `./quality.sh`. — evidence: `.github/workflows/quality.yml`, `tests/test-quality-workflow.sh`, live rulesets `21913292` and `16791731` — reviewer: partial — reason: the existing unfiltered PR workflow runs the suite, but both rulesets omit required Quality and Develop lacks the dependent gate; reviewed promotion and administrator configuration remain outstanding.
+- **partial** — A failing test must make that check fail and block merging; a missing or skipped quality run must not satisfy the merge gate. — evidence: `tests/test-quality-workflow.sh`, failure run `52772304365`, live required-check lists — reviewer: partial — reason: workflow tests reject failed, missing, skipped and cancelled outcomes, but Quality is not required and failing, absent and skipped-run merge-blocking experiments remain unperformed.
+- **partial** — Verify this with a pull request containing a deliberately failing test. — evidence: PR #239, fixture commit `234947d46126`, restoration commit `2f2ec283aec1`, runs `52772304365` and `52773225830` — reviewer: partial — reason: the historical deliberate failure and recovery prove CI propagation, but PR #239 remains draft and behind without required Quality, so required merge enforcement is unproved.
+
+The Spec reviewer independently inspected the issue, branch diff, workflow
+tests, live rulesets and historical experiment, then approved the updated diff
+as an accurate partial-delivery record on re-review. No criterion is met. Required
+item 1 and unmet criteria 1–3 remain unresolved; recording partial delivery does
+not complete their requested enforcement or verification work.
+
+## Standards Review
+
+<!-- vibe-standards-review inputs="diff+CODING-STANDARDS.md" -->
+
+No `CODING-STANDARDS.md` exists in this repository. The independent Standards
+reviewer checked the README and summary diff against README conventions,
+`.markdownlint-cli2.jsonc` and `SECURITY.md`, then confirmed the updated diff is
+clean on re-review.
+
+- **clean** — README verification procedure, preservation of existing ruleset settings, security disclosure conventions and documentation scope; workflow permissions, action pins and tests remain unchanged.
 
 ## Test Plan
 
 - No tests added, removed or modified. No demonstrated implementation or coverage
-  gap was found. The existing suites are expected green on the milestone base.
+  gap was found. All commands below were rerun in this retry with stdin from
+  `/dev/null`.
 - `timeout 60 bash tests/test-quality-workflow.sh < /dev/null`: passed 50
   assertions, including successful execution, failing tests, installer failure,
   missing execution/output, skipped/cancelled job and step results, and unsafe
@@ -91,8 +121,7 @@ flowchart LR
 - `timeout 60 bash tests/test-pr-workflow-branch-filters.sh < /dev/null`:
   passed 18 cases across six PR workflows.
 - `timeout 600 ./quality.sh < /dev/null`: passed 90 checks, zero failures.
-  The bounded foreground run included the verification matrix. The current-base
-  lookup and summary were documented afterwards; no executable files changed.
+  The run covered the documentation updates; no executable files changed.
   Named test paths are tracked.
 - `timeout 30 markdownlint-cli2 --no-globs README.md docs/archive/pr-summaries/pr-summary-232.md < /dev/null`:
   passed. `git diff --check` passed.
