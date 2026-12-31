@@ -46,7 +46,7 @@ HOST_STATUS_DIR="docs/host-status"
 # `git add docs/` in commit_and_push.
 HEALTH_STATE_DIR="${BASE_DIR}/.health-state"
 HEARTBEAT_THRESHOLD_HOURS=8
-VERSION="1.1.35"
+VERSION="1.1.36"
 
 # Per-user stale threshold (in hours) used by the dashboard to flag hosts when an expected user is missing/stuck.
 # IMPORTANT: The stale threshold must be significantly larger than the heartbeat threshold to avoid false positives.
@@ -1290,6 +1290,15 @@ should_update() {
     recorded_user_version=$(read_recorded_user_field "version")
     if [ "$recorded_user_version" != "$VERSION" ]; then
         echo "Version mismatch for $HOSTNAME/$USER_KEY (found '$recorded_user_version', current '$VERSION') - updating"
+        return 0
+    fi
+
+    # A clean run after a recorded failure must reach the dashboard now: waiting
+    # for the heartbeat threshold leaves a recovered user shown as failing.
+    local recorded_exceptions
+    recorded_exceptions=$(read_recorded_user_field "exception_count")
+    if [ "${recorded_exceptions:-0}" != "0" ]; then
+        echo "Recovered from $recorded_exceptions recorded exception(s) - updating regardless of last heartbeat time"
         return 0
     fi
 

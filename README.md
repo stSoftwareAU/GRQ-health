@@ -798,7 +798,7 @@ You can modify the following variables in `run.sh`:
 
 **IMPORTANT**: The stale threshold must be significantly larger than the heartbeat threshold to avoid false positives.
 
-- **Heartbeat threshold (8 hours)**: How often `run.sh` updates the heartbeat timestamp
+- **Heartbeat threshold (8 hours)**: How often `run.sh` updates the heartbeat timestamp. A failed run, and the first clean run after one, are published at once
 - **Stale threshold (24 hours)**: How long before a user is marked as "stale" on the dashboard
 
 If processes run hourly but the heartbeat only updates every 8 hours, marking a user as stale after exactly 8 hours would cause false positives. The default stale threshold of 24 hours (3x the heartbeat threshold) provides adequate margin for timing variations.
