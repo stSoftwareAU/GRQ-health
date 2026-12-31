@@ -935,12 +935,17 @@ Adding the workflow does not configure the rulesets. A repository administrator
 does that by running the command below. It adds `Quality` to each ruleset, keeps
 every other setting, and is safe to run again.
 
-Observed on 2026-12-30: both active rulesets still omit `Quality`. The milestone
-branch carries `required-quality`; `Develop` runs the suite but lacks that job.
+Observed on 2026-12-31: both active rulesets still omit `Quality`. The protected
+target `milestone/229-serve-the-dashboard-and-run-its-script-checks` at
+`44f3d4c02ceb8` carries `required-quality`; `Develop` at `e6f11d4002a6` runs
+the suite but lacks that job. Promote the gate through the reviewed milestone
+merge before enabling its required context on `Develop`.
 The available CLI credential has push access but no administration access, and
 GitHub hides `bypass_actors` from its ruleset responses. The command refuses
 those responses rather than risk replacing an unseen bypass list. Merge
-enforcement has not been demonstrated.
+enforcement has not been demonstrated. Both responses also report
+`current_user_can_bypass: always`; retain the bypass settings and assess
+enforcement for a merge actor subject to the ruleset.
 
 Before updating the milestone ruleset, list its current targets and inspect the
 workflow on **each** matching branch. Repeat this check for a newly created
@@ -997,23 +1002,39 @@ require_quality 16791731 # Develop
 EOF
 ```
 
-Then prove that it blocks a merge: open a pull request with a deliberately
-failing test, bring it up to date with its base, mark it ready for review, and
-confirm that `Quality` is the required check that failed:
+After configuring the rulesets, use a current, non-draft verification pull
+request. PR #239 was still draft and `BEHIND` on 2026-12-31; its successful
+Quality run and five other passing required checks do not establish merge
+enforcement. PR lifecycle changes stay with the authorised workflow.
+
+Record each scenario below on the verification PR, without merging it:
+
+| Scenario | Expected Quality result | Required merge evidence |
+| --- | --- | --- |
+| Deliberately failing test | `quality` and `Quality` fail | Non-draft, current branch; other required checks pass; merge state `BLOCKED` |
+| Quality workflow absent | No `Quality` result | Ruleset still requires `Quality`; expected check stays pending; merge state `BLOCKED` |
+| Upstream `quality` job skipped | Dependent `Quality` fails | Non-draft, current branch; other required checks pass; merge state `BLOCKED` |
+| Verification changes restored | `quality` and `Quality` succeed | No deliberate failure or workflow changes remain; retain the PR without merging |
+
+For each revision, record the required checks and PR state:
 
 ```bash
 gh pr checks <number> --repo stSoftwareAU/GRQ-health --required
-gh pr view <number> --repo stSoftwareAU/GRQ-health --json isDraft,mergeStateStatus
+gh pr view <number> --repo stSoftwareAU/GRQ-health \
+    --json isDraft,mergeStateStatus,headRefOid,baseRefOid,statusCheckRollup
+gh api 'repos/stSoftwareAU/GRQ-health/compare/<baseRefOid>...<headRefOid>' \
+    --jq '{status, behind_by}'
 ```
 
-`mergeStateStatus` must be `BLOCKED` with `isDraft` false, because a draft is
-blocked whatever its checks say. Confirm the branch is up to date and the other
-required checks pass, so a stale branch or another failed check does not stand
-in for proof that `Quality` blocks merging. Also check that an absent `Quality`
-context remains pending and a skipped upstream `quality` job makes the dependent
-`Quality` check fail. Restore the deliberate failure afterwards and retain the
-verification PR without merging it. These live checks remain unperformed;
-the local workflow tests exercise the gate's result handling.
+Substitute the OIDs from the same PR revision into the comparison command;
+`behind_by` must be zero. Re-read both rulesets after configuration to confirm
+`Quality` is bound to app `15368` and the existing settings are preserved.
+`gh pr checks` lists reported checks, so an absent context alone is not proof
+that GitHub requires it: pair the ruleset read with the pending expected check
+and `BLOCKED` state. A draft, stale branch, bypass or another failed check must
+not stand in for evidence that Quality enforces the merge gate. Restore all
+verification changes afterwards. These live enforcement checks remain
+unperformed; the local workflow tests exercise the gate's result handling.
 
 The CI evidence observed so far is in
 [the Issue #232 record](docs/archive/pr-summaries/pr-summary-232.md).
