@@ -497,6 +497,26 @@ else
     fail_test "per-host document with a stale version did not trigger an update ($OUTPUT)"
 fi
 
+# 13d/13e: a clean run after a recorded failure publishes at once; a clean run
+# after a clean one still waits for the heartbeat threshold.
+for recorded in "1:0:a clean run after a recorded failure updates before the heartbeat threshold" \
+    "0:1:a clean run after a clean one still waits for the heartbeat threshold"; do
+    IFS=: read -r RECORDED_COUNT EXPECTED DESCRIPTION <<< "$recorded"
+    TEST_DIR="${WORK_DIR}/test13-recorded-${RECORDED_COUNT}"
+    mkdir -p "$TEST_DIR/docs/host-status"
+    build_health_harness "$TEST_DIR" 'should_update && echo "RESULT:0" || echo "RESULT:$?"'
+    cat > "$TEST_DIR/docs/host-status/TEST-HOST.json" << EOF
+{"host": "TEST-HOST", "users": {"testuser": {"heart_beat_ts": 1699999900, "version": "1.0.90", "exception_count": ${RECORDED_COUNT}}}}
+EOF
+    OUTPUT=$(run_health_harness "$TEST_DIR" HOSTNAME="TEST-HOST" USER_KEY="testuser" CURRENT_TS="1700000000" HEARTBEAT_THRESHOLD_HOURS="4")
+    RESULT=$(echo "$OUTPUT" | grep -o 'RESULT:[0-9]*' | tail -1)
+    if [ "$RESULT" = "RESULT:${EXPECTED}" ]; then
+        pass_test "$DESCRIPTION"
+    else
+        fail_test "expected RESULT:${EXPECTED}: $DESCRIPTION ($OUTPUT)"
+    fi
+done
+
 # ---------------------------------------------------------------------------
 # Test 14: update_host_manifest fails loud against an empty directory
 # ---------------------------------------------------------------------------
