@@ -1021,13 +1021,16 @@ For each revision, record the required checks and PR state:
 ```bash
 gh pr checks <number> --repo stSoftwareAU/GRQ-health --required
 gh pr view <number> --repo stSoftwareAU/GRQ-health \
-    --json isDraft,mergeStateStatus,headRefOid,baseRefOid,statusCheckRollup
-gh api 'repos/stSoftwareAU/GRQ-health/compare/<baseRefOid>...<headRefOid>' \
+    --json isDraft,mergeStateStatus,headRefOid,baseRefName,statusCheckRollup
+gh api 'repos/stSoftwareAU/GRQ-health/git/ref/heads/<baseRefName>' \
+    --jq .object.sha
+gh api 'repos/stSoftwareAU/GRQ-health/compare/<currentBaseOid>...<headRefOid>' \
     --jq '{status, behind_by}'
 ```
 
-Substitute the OIDs from the same PR revision into the comparison command;
-`behind_by` must be zero. Re-read both rulesets after configuration to confirm
+Read the current base tip using `baseRefName`; substitute that tip and the PR's
+head OID into the comparison command. `behind_by` must be zero. Re-read both
+rulesets after configuration to confirm
 `Quality` is bound to app `15368` and the existing settings are preserved.
 `gh pr checks` lists reported checks, so an absent context alone is not proof
 that GitHub requires it: pair the ruleset read with the pending expected check
