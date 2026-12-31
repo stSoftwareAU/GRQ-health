@@ -972,6 +972,14 @@ stops before the **Develop** ruleset until `Develop` itself carries the job. Run
 it again after the job lands there. Merge `Develop` into any milestone branch
 that was cut before then.
 
+The milestone setting does not last until the **Develop** ruleset requires
+`Quality` too. Vibe Coder's setup step
+[`branch-protection-sync`](https://github.com/stSoftwareAU/VibeCoder/blob/main/docs/SETUP.md)
+rewrites the milestone ruleset to mirror the checks `Develop` requires, so a
+setup run in between drops `Quality` from it: run the command again if that
+happens. Once `Develop` requires `Quality`, setup mirrors it to the milestone
+ruleset, provided a recently merged milestone pull request reported it.
+
 ```bash
 bash -euo pipefail <<'EOF'
 repo=repos/stSoftwareAU/GRQ-health
