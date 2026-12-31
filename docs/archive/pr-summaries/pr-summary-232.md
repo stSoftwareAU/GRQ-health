@@ -6,9 +6,11 @@ does not last: Vibe Coder's setup rewrites that ruleset to mirror the checks
 `Develop` requires, so `Quality` is dropped until `Develop` requires it too.
 
 The workflow side of this issue was delivered by earlier pull requests and is
-unchanged here. `./quality.sh` runs on every pull request and a failing test
-fails the `Quality` check, but **neither ruleset requires that check yet, so it
-does not block a merge**. What remains needs a repository administrator.
+unchanged here. `./quality.sh` runs on every pull request. On this milestone
+branch a failing test also fails the `Quality` check; `Develop` has only the
+older `quality` job until the milestone merges. **Neither ruleset requires
+`Quality` yet, so it does not block a merge**. What remains needs a repository
+administrator.
 
 Part of #232
 
@@ -47,12 +49,14 @@ flowchart LR
 
 ## Acceptance Criteria
 
-The issue has no acceptance-criteria list. These are the parts of its Failure
-Detection section that are not done.
+<!-- vibe-spec-review inputs="diff+issue-body" -->
 
-- **missing** — "a required Quality CI check must run `./quality.sh`" — reason: external: the check runs on every pull request but is not required. A repository administrator must run the command in the README's "Required Quality Check" section now for milestone branches, and again once this milestone has merged into `Develop`.
-- **missing** — "block merging; a missing or skipped quality run must not satisfy the merge gate" — reason: external: takes effect only when an administrator has made that ruleset change. `Quality` already fails when the suite fails, is skipped or is cancelled.
-- **missing** — "Verify this with a pull request containing a deliberately failing test." — reason: external: the failing check is shown on PR #239, but a blocked merge can only be shown after the ruleset change, using the scenario table in the same README section.
+The issue has no acceptance-criteria list. These are the requirements in its
+Failure Detection section. None is fully met.
+
+- **partial** — "a required Quality CI check must run `./quality.sh`" — evidence: `.github/workflows/quality.yml` — reviewer: partial — reason: external: the check runs but is not required. A repository administrator must run the command in the README's "Required Quality Check" section now for milestone branches, and again once this milestone has merged into `Develop`.
+- **missing** — "block merging; a missing or skipped quality run must not satisfy the merge gate" — reviewer: missing — reason: external: nothing blocks a merge until an administrator makes that ruleset change. On milestone branches `Quality` already fails when the suite fails, is skipped or is cancelled.
+- **partial** — "Verify this with a pull request containing a deliberately failing test." — evidence: [run 52772304365](https://github.com/stSoftwareAU/GRQ-health/actions/runs/52772304365) on PR #239 — reviewer: partial — reason: external: the failing check is shown, but a blocked merge can only be shown after the ruleset change, using the scenario table in the same README section.
 
 ## Test Plan
 
