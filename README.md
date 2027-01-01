@@ -226,6 +226,7 @@ The script performs the following operations:
 4. **Git Integration**:
    - Automatically commits changes
    - Pushes to remote repository
+   - If another user or host pushed first, it rebases and retries. If that rebase conflicts (two users on one host share `docs/host-status/<HOST>.json`), it resets to the remote, regenerates this user's heartbeat on top keeping the other users' entries, and pushes that (Issue #246). If every attempt fails, or the heartbeat cannot be regenerated, nothing is pushed: the script exits non-zero and the clone is reset to the remote's branch.
    - Triggers GitHub Pages deployment
 
 ### Enhanced JSON Data Structure
@@ -881,7 +882,9 @@ cache, verified against a committed SHA-256:
 ./helpers/install-chromium.sh
 ```
 
-Without either, a JavaScript check fails and says so. To raise the browser
+Without either, `./quality.sh` uses a `chromium` found on `PATH`, if there is
+one, and prints its path; that copy is not the pinned one. Otherwise, and when a
+check is run on its own, a JavaScript check fails and says so. To raise the browser
 version, change the version and its SHA-256 together in that script;
 `bump-deps.sh` does not touch them.
 

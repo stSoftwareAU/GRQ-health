@@ -181,11 +181,32 @@ fi
 # Test 11: running markdownlint-cli2 locally against the repo passes (if installed)
 if command -v markdownlint-cli2 >/dev/null 2>&1; then
     cd "$SCRIPT_DIR/.." || exit 1
-    if markdownlint-cli2 >/tmp/markdownlint-out-109.log 2>&1 < /dev/null; then
+    # A fresh file: a fixed /tmp name left by another user cannot be overwritten.
+    LINT_LOG="$(mktemp)"
+    PROBE_DIR="$(mktemp -d)"
+    trap 'rm -rf "$LINT_LOG" "$PROBE_DIR"' EXIT
+    if markdownlint-cli2 >"$LINT_LOG" 2>&1 < /dev/null; then
         pass_test "markdownlint-cli2 passes against current repo content"
     else
         fail_test "markdownlint-cli2 reports issues:"
-        sed 's/^/    /' /tmp/markdownlint-out-109.log | tail -20
+        sed 's/^/    /' "$LINT_LOG" | tail -20
+    fi
+
+    # Test 12: the config skips Markdown that tools keep under .git/, not the rest
+    cp "$CONFIG_FILE" "$PROBE_DIR/"
+    mkdir -p "$PROBE_DIR/.git/cache"
+    printf '# Title\n\nSpaces * inside * emphasis.\n' > "$PROBE_DIR/.git/cache/bad.md"
+    IGNORED=0
+    (cd "$PROBE_DIR" && markdownlint-cli2) >"$LINT_LOG" 2>&1 < /dev/null || IGNORED=$?
+    cp "$PROBE_DIR/.git/cache/bad.md" "$PROBE_DIR/bad.md"
+    LINTED=0
+    (cd "$PROBE_DIR" && markdownlint-cli2) >"$LINT_LOG" 2>&1 < /dev/null || LINTED=$?
+    if [ "$IGNORED" -eq 0 ] && [ "$LINTED" -eq 1 ] && grep -q '^bad\.md:' "$LINT_LOG" &&
+        ! grep -q '^\.git/' "$LINT_LOG"; then
+        pass_test "markdownlint-cli2 skips .git/ and still lints repository files"
+    else
+        fail_test "Expected .git/ skipped and bad.md reported (exits $IGNORED, $LINTED)"
+        sed 's/^/    /' "$LINT_LOG" | tail -20
     fi
 else
     echo "  SKIP: markdownlint-cli2 not installed locally"

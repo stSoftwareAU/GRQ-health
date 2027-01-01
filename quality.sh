@@ -10,6 +10,16 @@ echo "GRQ Health Quality Check"
 echo "========================"
 echo ""
 
+# A runner may have a system `chromium` but neither CHROMIUM_PATH nor the pinned
+# copy: use it, and say so, rather than fail every JavaScript check.
+if [ -z "${CHROMIUM_PATH:-}" ] &&
+    [ ! -x "$("$SCRIPT_DIR/helpers/install-chromium.sh" --path 2>/dev/null)" ] &&
+    system_chromium="$(command -v chromium)"; then
+    export CHROMIUM_PATH="$system_chromium"
+    echo "Pinned Chromium is not installed; using the unpinned $CHROMIUM_PATH"
+    echo ""
+fi
+
 TOTAL_TESTS=0
 PASSED_TESTS=0
 FAILED_TESTS=0

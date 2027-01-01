@@ -1399,7 +1399,7 @@ update_json() {
                "No errors found"
             end)
        ' > "$tmp_file"; then
-        mv "$tmp_file" "$host_file"
+        mv "$tmp_file" "$host_file" || return 1
     else
         # The heartbeat did not record anything. Restore the last good document
         # and fail: a stale document must never be committed as a fresh one.
@@ -1544,6 +1544,31 @@ run_daily_log_prune() {
 }
 # --- END health-document writer ---
 
+# Regenerate this user's heartbeat on top of the remote after the push retry's
+# rebase conflicted (Issue #246), as helpers/repos.sh does for repos.json.
+# Re-running the writer on the remote's document keeps the other users' entries.
+# Every unpushed local commit on the branch is dropped, as grq_recover_to_remote
+# already does when the push fails, so they are listed in the output.
+# Returns 1 when there is no new heartbeat commit to push.
+# Usage: reapply_heartbeat <branch> <commit message>
+reapply_heartbeat() {
+    local branch="$1" commit_msg="$2" dropped
+    # A conflicted rebase leaves the branch ref on the commits being dropped.
+    dropped=$(git log --oneline "origin/${branch}..${branch}" 2>/dev/null) || dropped="(could not list them)"
+    if ! grq_reset_branch_to_remote "$branch"; then
+        echo "Warning: could not return the clone to ${branch} at origin/${branch}" >&2
+        return 1
+    fi
+    echo "Info: rebase conflicted; reset to origin/${branch}, dropping local commit(s):"
+    printf '%s\n' "$dropped" | sed 's/^/  /'
+
+    update_json || return 1
+    publish_user_log || echo "Warning: log not published for ${USER_SLUG} (see above)" >&2
+    git add docs/ || return 1
+    git commit -m "$commit_msg" || return 1
+    echo "Info: re-applied this host's heartbeat onto origin/${branch}"
+}
+
 # Function to commit and push changes
 #
 # Issue #117: Push uses exponential backoff (default 1s, 4s, 16s) and wraps
@@ -1555,6 +1580,12 @@ run_daily_log_prune() {
 # + clean -fd (so the next service update does not commit on top of a
 # stale unpushed commit, which would falsely mark the previous service as
 # alive), and return non-zero so the failure itself is observable.
+#
+# Issue #246: when a retry's pull --rebase conflicts (two users on one host
+# share docs/host-status/<HOST>.json), the conflicted rebase is abandoned
+# rather than left behind, and this user's heartbeat is regenerated on top of
+# origin/<branch> (reapply_heartbeat) and pushed. If that regeneration fails,
+# the retries stop and the function returns non-zero without pushing.
 commit_and_push() {
     if [ ! -d ".git" ]; then
         echo "Not a git repository, skipping commit/push"
@@ -1570,7 +1601,8 @@ commit_and_push() {
         # Linux - use @timestamp format
         commit_date=$(date -d "@$CURRENT_TS" 2>/dev/null || date)
     fi
-    git commit -m "Update health status for $HOSTNAME at $commit_date" 2>/dev/null || true
+    local commit_msg="Update health status for $HOSTNAME at $commit_date"
+    git commit -m "$commit_msg" 2>/dev/null || true
 
     # Backoff defaults from helpers/git-retry.sh
     # (Issue #125: 1s, 4s, 16s, 30s, 60s over 5 attempts).
@@ -1580,6 +1612,7 @@ commit_and_push() {
     local backoff_delays=( $backoff_raw )
     local max_retries
     max_retries=$(grq_max_push_attempts 2>/dev/null || echo 5)
+    local failure_reason="Push failed after ${max_retries} attempts"
 
     local push_succeeded=false
     local last_push_stderr=""
@@ -1624,11 +1657,19 @@ commit_and_push() {
             fi
             # Try a fetch + pull --rebase to recover from a non-fast-forward
             # before the next attempt. Failures here are non-fatal — we will
-            # still retry the push.
+            # still retry the push — except a rebase conflict, handled below
+            # (Issue #246).
             if [ -n "$current_branch" ] && [ "$current_branch" != "HEAD" ]; then
                 grq_run_git fetch --quiet origin "$current_branch" 2>/dev/null || true
             fi
-            grq_run_git pull --rebase --autostash 2>/dev/null || true
+            if ! grq_run_git pull --rebase --autostash 2>/dev/null && grq_rebase_in_progress; then
+                # Issue #246: never leave the conflicted rebase behind. Stop if
+                # there is nothing to push: an up-to-date push would report success.
+                if ! reapply_heartbeat "$current_branch" "$commit_msg"; then
+                    failure_reason="Heartbeat could not be regenerated after a rebase conflict"
+                    break
+                fi
+            fi
             sleep "$sleep_secs"
         fi
     done
@@ -1639,7 +1680,7 @@ commit_and_push() {
         return 0
     fi
 
-    echo "ERROR: Push failed after ${max_retries} attempts"
+    echo "ERROR: ${failure_reason}"
     if [ -n "$last_push_stderr" ]; then
         echo "Last git push stderr:"
         echo "$last_push_stderr" | sed 's/^/  /'
@@ -1650,7 +1691,7 @@ commit_and_push() {
     # Reset the local clone to origin so the next service update does not
     # commit on top of the stale unpushed commit (which would falsely mark
     # the previous service as alive).
-    if grq_recover_to_remote 2>/dev/null; then
+    if grq_recover_to_remote "$current_branch" 2>/dev/null; then
         echo "Info: reset local clone to origin/${current_branch} and cleaned working tree"
     else
         echo "Warning: failed to reset local clone to origin/${current_branch}"
