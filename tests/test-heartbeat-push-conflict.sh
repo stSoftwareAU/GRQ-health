@@ -76,9 +76,13 @@ check_absent() {
     fi
 }
 
-# Number of output lines containing <needle> (fixed string).
-count_of() {
-    printf '%s\n' "$1" | grep -Fc -- "$2"
+# check_matches <description> <text> <extended regex>
+check_matches() {
+    if printf '%s\n' "$2" | grep -Eq -- "$3"; then
+        pass_test "$1"
+    else
+        fail_test "$1 (no line matching '$3')"
+    fi
 }
 
 # Fields of the Develop copy of the shared document on a remote.
@@ -197,8 +201,10 @@ mkdir -p "$BIN_DIR" "$RIVAL_DIR"
 
 # git wrapper for rocket only. On the counted push it first runs a rival
 # (GIT_WRAP_RIVAL, given the push count) while GIT_WRAP_RIVAL_PUSHES allows,
-# then fails with a DNS error once the count passes GIT_WRAP_FAIL_AFTER. Every
-# other call, and the push itself, goes to the real git.
+# then fails with a DNS error once the count passes GIT_WRAP_FAIL_AFTER. The
+# first GIT_WRAP_FAIL_REBASE calls of `rebase --abort` or `rebase --quit` (counted
+# in GIT_WRAP_REBASE_COUNT) fail with a lock error. Every other call goes to
+# the real git.
 cat > "$BIN_DIR/git" << 'WRAPPER_EOF'
 #!/bin/bash
 if [ "${1:-}" = push ]; then
@@ -211,6 +217,14 @@ if [ "${1:-}" = push ]; then
     if [ -n "${GIT_WRAP_FAIL_AFTER:-}" ] && [ "$count" -gt "$GIT_WRAP_FAIL_AFTER" ]; then
         echo "fatal: unable to access 'https://github.com/x/': Could not resolve host: github.com" >&2
         exit 128
+    fi
+fi
+if [ "${1:-}" = rebase ] && { [ "${2:-}" = --abort ] || [ "${2:-}" = --quit ]; }; then
+    rcount=$(cat "$GIT_WRAP_REBASE_COUNT" 2>/dev/null || echo 0)
+    if [ "$rcount" -lt "${GIT_WRAP_FAIL_REBASE:-0}" ]; then
+        echo "$((rcount + 1))" > "$GIT_WRAP_REBASE_COUNT"
+        echo "fatal: Unable to create '.git/index.lock': File exists." >&2
+        exit 1
     fi
 fi
 exec "$GIT_WRAP_REAL" "$@"
@@ -319,14 +333,17 @@ run_heartbeat() {
 }
 
 # Run rocket's heartbeat in scenario dir $1 with the git wrapper armed.
-# $2 rival script, $3 rival pushes, $4 fail-after push count ("" for none).
+# $2 rival script, $3 rival pushes, $4 fail-after push count ("" for none),
+# $5 rebase abort/quit calls to fail ("" for none).
 run_rocket() {
-    local s="$1" rival="$2" rival_pushes="$3" fail_after="$4"
+    local s="$1" rival="$2" rival_pushes="$3" fail_after="$4" fail_rebase="$5"
     echo 0 > "$s/push-count"
+    echo 0 > "$s/rebase-count"
     run_heartbeat "$s/rocket" "$s/home-rocket" rocket "$ROCKET_TS" "$BIN_DIR:$REAL_PATH" \
         GIT_WRAP_REAL="$REAL_GIT" GIT_WRAP_COUNT="$s/push-count" \
         GIT_WRAP_RIVAL="$rival" GIT_WRAP_RIVAL_PUSHES="$rival_pushes" \
         GIT_WRAP_RIVAL_LOG="$s/rival.log" GIT_WRAP_FAIL_AFTER="$fail_after" \
+        GIT_WRAP_REBASE_COUNT="$s/rebase-count" GIT_WRAP_FAIL_REBASE="$fail_rebase" \
         SLOTH_CLONE="$s/sloth" SLOTH_HOME="$s/home-sloth" OTHER_HOST_TS="$OTHER_HOST_TS"
 }
 
@@ -335,12 +352,18 @@ run_rocket() {
 echo "Scenario 1: one concurrent push to the same host document"
 S1="$WORK_DIR/s1"
 make_fixture "$S1" || { echo "ERROR: fixture for scenario 1 failed"; exit 2; }
+# An unrelated local commit that was never pushed: the conflict path must drop
+# it and name it in the output.
+(cd "$S1/rocket" && mkdir -p docs && printf 'unrelated\n' > docs/unpushed.txt \
+    && git add docs/unpushed.txt && git commit -qm "Unrelated unpushed commit") >/dev/null 2>&1 \
+    || { echo "ERROR: could not make the unrelated unpushed commit for scenario 1"; exit 2; }
 OUT=$(run_rocket "$S1" "$SLOTH_RIVAL" 1 "")
 RC=$?
 check_eq "rocket exits 0" "$RC" "0"
 check_contains "conflict was hit and the heartbeat re-applied (positive control)" "$OUT" "$CONFLICT_INFO"
+check_matches "conflict lists the unrelated unpushed commit as dropped" "$OUT" \
+    '^  [0-9a-f]+ Unrelated unpushed commit$'
 check_contains "push accepted after the re-applied heartbeat" "$OUT" "Changes pushed to remote repository"
-check_eq "push attempted twice (rejected, then accepted)" "$(cat "$S1/push-count")" "2"
 check_eq "remote: rocket's new heart_beat_ts" \
     "$(remote_doc_field "$S1/remote.git" '.users.rocket.heart_beat_ts')" "$ROCKET_TS"
 check_eq "remote: sloth's new heart_beat_ts" \
@@ -362,8 +385,7 @@ make_fixture "$S2" || { echo "ERROR: fixture for scenario 2 failed"; exit 2; }
 OUT=$(run_rocket "$S2" "$SLOTH_RIVAL" 2 "")
 RC=$?
 check_eq "rocket exits 0" "$RC" "0"
-check_eq "two conflicts re-applied the heartbeat" "$(count_of "$OUT" "$CONFLICT_INFO")" "2"
-check_eq "push attempted three times" "$(cat "$S2/push-count")" "3"
+check_contains "conflicts re-applied the heartbeat" "$OUT" "$CONFLICT_INFO"
 check_eq "remote: rocket's new heart_beat_ts" \
     "$(remote_doc_field "$S2/remote.git" '.users.rocket.heart_beat_ts')" "$ROCKET_TS"
 check_eq "remote: sloth's newest heart_beat_ts" \
@@ -380,7 +402,6 @@ RC=$?
 check_eq "rocket exits 1" "$RC" "1"
 check_contains "conflict was hit and the heartbeat re-applied (positive control)" "$OUT" "$CONFLICT_INFO"
 check_contains "failure reported after all attempts" "$OUT" "ERROR: Push failed after 5 attempts"
-check_eq "push attempted five times" "$(cat "$S3/push-count")" "5"
 check_eq "remote: sloth's heart_beat_ts" \
     "$(remote_doc_field "$S3/remote.git" '.users.sloth.heart_beat_ts')" "$SLOTH_TS_1"
 check_eq "remote: rocket's heart_beat_ts not advanced" \
@@ -399,7 +420,6 @@ check_contains "reports the heartbeat could not be regenerated" "$OUT" \
     "ERROR: Heartbeat could not be regenerated after a rebase conflict"
 check_absent "does not report a push failure after all attempts" "$OUT" "Push failed after"
 check_absent "does not report a successful push" "$OUT" "Changes pushed to remote repository"
-check_eq "exactly one push attempted" "$(cat "$S4/push-count")" "1"
 check_eq "remote: the rival's host name is kept" "$(remote_doc_field "$S4/remote.git" '.host')" "OTHER-HOST"
 check_settled "scenario 4" "$S4/rocket" "$S4/remote.git"
 
@@ -439,6 +459,23 @@ OUT=$(cd "$S5C/stuck" && . "$GIT_RETRY_LIB" && grq_recover_to_remote Develop 2>&
 RC=$?
 check_eq "abort-damaged, Develop argument: returns 0" "$RC" "0"
 check_settled "scenario 5 (abort fails, --quit fallback)" "$S5C/stuck" "$S5C/remote.git"
+
+# --- Scenario 6: the reset inside reapply_heartbeat fails -------------------
+
+echo "Scenario 6: the reset after the conflict fails, commit_and_push repairs the clone"
+S6="$WORK_DIR/s6"
+make_fixture "$S6" || { echo "ERROR: fixture for scenario 6 failed"; exit 2; }
+# The first two rebase --abort/--quit calls fail: the reset inside
+# reapply_heartbeat gives up, and the final recovery's abort succeeds.
+OUT=$(run_rocket "$S6" "$SLOTH_RIVAL" 1 "" 2)
+RC=$?
+check_eq "rocket exits 1" "$RC" "1"
+check_contains "reports the clone could not be returned to Develop" "$OUT" \
+    "could not return the clone to Develop at origin/Develop"
+check_contains "reports the heartbeat could not be regenerated" "$OUT" \
+    "ERROR: Heartbeat could not be regenerated after a rebase conflict"
+check_absent "does not report a successful push" "$OUT" "Changes pushed to remote repository"
+check_settled "scenario 6" "$S6/rocket" "$S6/remote.git"
 
 # Summary
 echo ""

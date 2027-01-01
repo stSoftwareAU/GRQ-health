@@ -1399,7 +1399,7 @@ update_json() {
                "No errors found"
             end)
        ' > "$tmp_file"; then
-        mv "$tmp_file" "$host_file"
+        mv "$tmp_file" "$host_file" || return 1
     else
         # The heartbeat did not record anything. Restore the last good document
         # and fail: a stale document must never be committed as a fresh one.
@@ -1547,12 +1547,14 @@ run_daily_log_prune() {
 # Regenerate this user's heartbeat on top of the remote after the push retry's
 # rebase conflicted (Issue #246), as helpers/repos.sh does for repos.json.
 # Re-running the writer on the remote's document keeps the other users' entries.
+# Every unpushed local commit on the branch is dropped, as grq_recover_to_remote
+# already does when the push fails, so they are listed in the output.
 # Returns 1 when there is no new heartbeat commit to push.
 # Usage: reapply_heartbeat <branch> <commit message>
 reapply_heartbeat() {
     local branch="$1" commit_msg="$2" dropped
     # A conflicted rebase leaves the branch ref on the commits being dropped.
-    dropped=$(git log --oneline "origin/${branch}..${branch}" 2>/dev/null || true)
+    dropped=$(git log --oneline "origin/${branch}..${branch}" 2>/dev/null) || dropped="(could not list them)"
     if ! grq_reset_branch_to_remote "$branch"; then
         echo "Warning: could not return the clone to ${branch} at origin/${branch}" >&2
         return 1
