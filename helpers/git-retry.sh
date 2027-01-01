@@ -28,10 +28,17 @@
 #                              GRQ_RATE_LIMIT_SLEEP_OVERRIDE for tests; if
 #                              `gh` is available it queries
 #                              `gh api rate_limit` for the reset window.
+#   grq_rebase_in_progress   — true while a rebase is unfinished (Issue #246).
+#   grq_reset_branch_to_remote — abandons any unfinished rebase and puts
+#                              <branch> at origin/<branch>, checked out
+#                              (Issue #246).
 #   grq_recover_to_remote    — discards local commits/working-tree changes
-#                              on the current branch by `git reset --hard
-#                              origin/<branch>` + `git clean -fd`. Caller
-#                              must already be in the repo directory.
+#                              by `grq_reset_branch_to_remote` + `git clean
+#                              -fd`. Takes an optional branch argument: pass
+#                              it to recover a clone stuck mid-rebase or
+#                              detached; without it a detached HEAD is
+#                              refused. Caller must already be in the repo
+#                              directory.
 
 # Resolve timeout binary cross-platform.
 grq_timeout_cmd() {
@@ -151,15 +158,43 @@ grq_rate_limit_sleep_secs() {
     echo "$fallback"
 }
 
-# Discard any local-only commits and working-tree changes on the current
-# branch by hard-resetting to origin/<branch> and cleaning untracked files.
-# This guards against the next service update committing on top of a stale
-# unpushed commit, which would falsely mark the previous service as alive.
+# True while a rebase is unfinished in the current repo (Issue #246).
+grq_rebase_in_progress() {
+    [ -d "$(git rev-parse --git-path rebase-merge 2>/dev/null)" ] ||
+        [ -d "$(git rev-parse --git-path rebase-apply 2>/dev/null)" ]
+}
+
+# Abandon any unfinished rebase and put <branch> at origin/<branch>, checked
+# out (Issue #246). Discards local commits and tracked changes; does not fetch.
+# Usage: grq_reset_branch_to_remote <branch>
+grq_reset_branch_to_remote() {
+    local branch="$1"
+    if grq_rebase_in_progress; then
+        # --quit covers a rebase whose state is too damaged to abort.
+        git rebase --abort 2>/dev/null || git rebase --quit 2>/dev/null || return 1
+    fi
+    if [ "$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)" != "$branch" ]; then
+        git checkout --quiet --force "$branch" -- 2>/dev/null || return 1
+    fi
+    git reset --hard "origin/${branch}" 2>/dev/null || return 1
+}
+
+# Discard any local-only commits and working-tree changes on the branch by
+# hard-resetting to origin/<branch> and cleaning untracked files. This guards
+# against the next service update committing on top of a stale unpushed
+# commit, which would falsely mark the previous service as alive. An
+# unfinished rebase is abandoned first (Issue #246).
+#
+# Usage: grq_recover_to_remote [branch]
+# With no argument the current branch is used and a detached HEAD is refused.
+# Pass the branch to recover a clone stuck mid-rebase or detached.
 #
 # Caller must already be in the repo directory.
 grq_recover_to_remote() {
-    local branch
-    branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+    local branch="${1:-}"
+    if [ -z "$branch" ]; then
+        branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+    fi
     if [ -z "$branch" ] || [ "$branch" = "HEAD" ]; then
         echo "Warning: cannot recover detached HEAD to remote" >&2
         return 1
@@ -177,7 +212,7 @@ grq_recover_to_remote() {
         git fetch --quiet origin "$branch" 2>/dev/null || true
     fi
 
-    git reset --hard "origin/${branch}" 2>/dev/null || return 1
+    grq_reset_branch_to_remote "$branch" || return 1
     git clean -fd 2>/dev/null || true
     return 0
 }
