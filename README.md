@@ -226,6 +226,7 @@ The script performs the following operations:
 4. **Git Integration**:
    - Automatically commits changes
    - Pushes to remote repository
+   - If another user or host pushed first, it rebases and retries. If that rebase conflicts (two users on one host share `docs/host-status/<HOST>.json`), it resets to the remote, regenerates this user's heartbeat on top keeping the other users' entries, and pushes that (Issue #246). If every attempt fails, or the heartbeat cannot be regenerated, nothing is pushed: the script exits non-zero and the clone is reset to the remote's branch.
    - Triggers GitHub Pages deployment
 
 ### Enhanced JSON Data Structure
