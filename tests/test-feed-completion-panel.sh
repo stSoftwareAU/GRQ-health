@@ -149,14 +149,6 @@ if grep -q 'No trading day' "$DASHBOARD"; then
 else
     fail_test "no non-trading-day empty state in the renderer"
 fi
-# Waiting must look neutral: not the orange of a warning, nor the green fallback.
-if grep -q "if (state === 'waiting') return 'badge bg-secondary'" "$DASHBOARD" \
-    && grep -q "'waiting': 'badge bg-secondary'" "$DASHBOARD" \
-    && grep -q "'waiting': 'Waiting'" "$DASHBOARD"; then
-    pass_test "a waiting feed has a neutral badge, on its row and in the rollup"
-else
-    fail_test "a waiting feed has no neutral badge of its own"
-fi
 # Every interpolated row field must go through escapeHtml (XSS discipline the
 # dashboard already enforces — see test-xss-prevention.sh). A line that
 # interpolates a row field is only safe when that line routes it through
@@ -167,6 +159,87 @@ if grep -A40 'const rowsHtml = rows.map' "$DASHBOARD" \
     fail_test "a feed row field is interpolated without escapeHtml"
 else
     pass_test "feed row fields are escaped"
+fi
+echo ""
+
+echo "Test 3: what the card draws as the New York day goes on..."
+# Loads the whole of dashboard.js and runs the real fetchFeedCompletion at a
+# fixed time, so the assertions are about what a viewer sees: the words on each
+# badge and its colour (bg-secondary grey, bg-warning orange, bg-success green).
+OUTPUT=$("$RUN_JS" - "$DASHBOARD" <<'RENDER_EOF'
+const source = await runner.readText(runner.args[0]);
+const element = () => ({
+    innerHTML: '', textContent: '', className: '', style: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], appendChild() {}
+});
+
+// Draw the card at `nowIso`, with `feeds` published for that day (null: no file).
+async function drawCard(nowIso, feeds) {
+    const now = Date.parse(nowIso);
+    class FixedDate extends Date {
+        constructor(...args) { if (args.length) super(...args); else super(now); }
+        static now() { return now; }
+    }
+    const elements = {};
+    const byId = (id) => (elements[id] = elements[id] || element());
+    const documentStub = {
+        title: '', body: element(), addEventListener() {}, getElementById: byId,
+        querySelector: () => element(), querySelectorAll: () => [], createElement: element
+    };
+    const fetchStub = async (url) => {
+        const day = /feeds\/(\d{8})\.json/.exec(String(url));
+        return day && feeds
+            ? { ok: true, status: 200, json: async () => ({ ny_date: day[1], feeds }) }
+            : { ok: false, status: 404, json: async () => null };
+    };
+    const load = new Function(
+        'document', 'window', 'fetch', 'Date', 'setInterval', 'setTimeout', 'console', 'navigator',
+        'GRQHostStatus', `${source}\nreturn fetchFeedCompletion;`
+    );
+    const fetchFeedCompletion = load(
+        documentStub, { addEventListener() {}, location: { href: '' } }, fetchStub, FixedDate,
+        () => 0, () => 0, { log() {}, warn() {}, error() {} }, { onLine: true }, {}
+    );
+    await fetchFeedCompletion(now, true);
+    const colour = (classes) => ['bg-secondary', 'bg-warning', 'bg-success', 'bg-danger']
+        .filter((name) => classes.split(/\s+/).includes(name)).join('+');
+    const rows = {};
+    for (const item of byId('feedCompletionList').innerHTML.split('repo-health-item').slice(1)) {
+        const slug = /repo-slug">([^<]*)</.exec(item)[1];
+        const badge = /<span class="([^"]*)">([^<]*)</.exec(item);
+        rows[slug] = `${badge[2]} ${colour(badge[1])}`;
+    }
+    const rollup = byId('feedRollupBadge');
+    return { card: `${rollup.textContent} ${colour(rollup.className)}`, rows };
+}
+
+function same(name, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    console.log(`TEST_RESULT:${name}:${ok ? 'PASS' : 'FAIL'}:${ok ? JSON.stringify(want) : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
+}
+const all = (text) => Object.fromEntries(
+    ['shareprices', 'commodities', 'insiders', 'sentiment-tickers', 'sentiment-topics'].map((f) => [f, text]));
+
+// Friday 1 January 2027. New York is at UTC-5.
+same('draw-0010-nothing-in', await drawCard('2027-01-01T05:10:00Z', null),
+    { card: 'Waiting for feeds bg-secondary', rows: all('Waiting bg-secondary') });
+same('draw-0210-nothing-in', await drawCard('2027-01-01T07:10:00Z', null),
+    { card: 'Feeds pending bg-warning', rows: all('Not run bg-warning') });
+const ts = Date.parse('2027-01-01T05:20:00Z') / 1000;
+const partDay = { shareprices: { status: 'complete', ts, host: 'H' }, commodities: { status: 'no-change', ts, host: 'H' } };
+const partRows = { ...all('Waiting bg-secondary'), shareprices: 'Complete bg-success', commodities: 'No change bg-success' };
+same('draw-0030-part-reported', await drawCard('2027-01-01T05:30:00Z', partDay),
+    { card: 'Waiting for feeds bg-secondary', rows: partRows });
+same('draw-0030-one-failed', await drawCard('2027-01-01T05:30:00Z', { ...partDay, insiders: { status: 'failed', ts, host: 'H', exit_code: 1 } }),
+    { card: 'Feed failures bg-danger', rows: { ...partRows, insiders: 'Failed bg-danger' } });
+RENDER_EOF
+) || true
+if [ "$(echo "$OUTPUT" | grep -c '^TEST_RESULT:.*:PASS:')" -eq 4 ] && check_output "$OUTPUT"; then
+    pass_test "the card draws waiting in grey, then warns in orange"
+else
+    fail_test "the card does not draw the feed states as expected"
+    echo "$OUTPUT"
 fi
 echo ""
 
