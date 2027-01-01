@@ -1,5 +1,5 @@
 // Version constant - this will be updated by the git hook
-const VERSION = "1.1.36";
+const VERSION = "1.1.37";
 
 // Set page title with version
 document.title = `GRQ Health Dashboard v${VERSION}`;
@@ -36,6 +36,7 @@ const THRESHOLDS = {
     DISK_WARNING_PERCENT: 90, // Disk usage at or above this triggers a warning (Issue #131)
     DISK_WARNING_CLEAR_PERCENT: 87, // Disk usage must drop to or below this to clear warning (hysteresis)
     HEARTBEAT_CRITICAL_HOURS: 24, // Hours without heartbeat before marking host critical
+    FEED_WAITING_HOURS: 2,    // Hours after New York midnight in which a feed that has not reported is "waiting", not "not run"
     USER_STALE_DEFAULT_HOURS: 24, // Default hours before a user is marked stale (3x the 8h heartbeat threshold)
     MACOS_MIN_VERSION: '14.0',    // macOS versions below this trigger a warning
     UBUNTU_MIN_VERSION: '22.04'   // Ubuntu versions below this trigger a warning
@@ -711,7 +712,10 @@ function parseFeedDayDoc(doc, key) {
 
 // One display row per registry feed. `complete` and `no-change` are BOTH
 // healthy — a quiet feed is not a fault — but the row text distinguishes them.
-// An absent key is "not run": never healthy.
+// An absent key is never healthy. The panel moves to the new day at New York
+// midnight, before any fetch can have run, so an absent key is "waiting" for
+// the first FEED_WAITING_HOURS and the "not run" warning after that. An unknown
+// time of day warns.
 function buildFeedRow(feed, entry, hoursIntoDay) {
     const status = entry && typeof entry === 'object' ? entry.status : undefined;
     if (status === 'complete') {
@@ -734,6 +738,12 @@ function buildFeedRow(feed, entry, hoursIntoDay) {
             text: 'failed', ts: entry.ts, host: entry.host,
             exitCode: entry.exit_code, message: entry.message || '',
             log: entry.log || '',
+        };
+    }
+    if (Number.isFinite(hoursIntoDay) && hoursIntoDay < THRESHOLDS.FEED_WAITING_HOURS) {
+        return {
+            name: feed.name, label: feed.label, state: 'waiting',
+            text: 'first run of the day not in yet',
         };
     }
     const aged = Number.isFinite(hoursIntoDay) && hoursIntoDay >= 1
@@ -759,6 +769,9 @@ function getFeedRollup(rows, isTradingDay) {
     }
     if (rows.some((r) => r.state === 'missing')) {
         return { state: 'pending', label: 'Feeds pending' };
+    }
+    if (rows.some((r) => r.state === 'waiting')) {
+        return { state: 'waiting', label: 'Waiting for feeds' };
     }
     return { state: 'complete', label: 'Feeds complete' };
 }
@@ -994,6 +1007,7 @@ function renderFeedCompletion() {
             'complete': 'badge bg-success',
             'pending': 'badge bg-warning text-dark',
             'failed': 'badge bg-danger',
+            'waiting': 'badge bg-secondary',
             'no-trading-day': 'badge bg-secondary',
         }[rollup.state] || 'badge bg-secondary';
         rollupElement.className = `${rollupClass} feed-rollup-badge`;
@@ -1008,6 +1022,7 @@ function renderFeedCompletion() {
     const feedBadge = (state) => {
         if (state === 'failed') return 'badge bg-danger';
         if (state === 'missing') return 'badge bg-warning text-dark';
+        if (state === 'waiting') return 'badge bg-secondary';
         return 'badge bg-success';
     };
     const feedBadgeLabel = {
@@ -1015,10 +1030,15 @@ function renderFeedCompletion() {
         'no-change': 'No change',
         'failed': 'Failed',
         'missing': 'Not run',
+        'waiting': 'Waiting',
     };
     // Reuse the repo-health row classes so the panel inherits the existing
     // (light + dark) styling rather than adding a parallel implementation.
-    const rowClass = { 'failed': 'repo-failed', 'missing': 'repo-warning' };
+    const rowClass = {
+        'failed': 'repo-failed',
+        'missing': 'repo-warning',
+        'waiting': 'repo-waiting',
+    };
 
     const rowsHtml = rows.map((row) => {
         let detailHtml = '';

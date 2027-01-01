@@ -133,6 +133,7 @@ git push --force --mirror
   }
   ```
 - **Visualisation**: `docs/dashboard.js` and `docs/simple.html` fetch `docs/repos.json` and classify warning/error states (36h/72h thresholds) entirely on the client. The helper script intentionally does no health scoring.
+- **Feed Completion card**: shows which feeds have reported for the current New York date (`docs/feeds/<yyyymmdd>.json`), and moves to the new date at New York midnight. For the first 2 hours (`THRESHOLDS.FEED_WAITING_HOURS`) a feed that has not reported shows a grey "Waiting". After that it shows the orange "Not run" warning. A failure always shows at once.
 
 #### Version Management:
 - **Primary version**: Stored in `run.sh` VERSION variable

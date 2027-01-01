@@ -98,6 +98,26 @@ const absentFile = buildFeedRows(null, 2);
 t("rollup-pending", getFeedRollup(absentFile, true).state === "pending", "absent day-file rolls up pending, not complete");
 t("rollup-weekend", getFeedRollup(absentFile, false).state === "no-trading-day", "weekend rolls up no-trading-day");
 
+// The first hours after New York midnight: nothing has had time to run, so an
+// absent feed is "waiting". From THRESHOLDS.FEED_WAITING_HOURS on it warns again.
+t("waiting-hours", THRESHOLDS.FEED_WAITING_HOURS === 2, "the waiting window is two hours");
+const justAfterMidnight = buildFeedRows(null, 10 / 60);
+t("waiting-rows", justAfterMidnight.length === 5 && justAfterMidnight.every(r => r.state === "waiting"), "ten past midnight, every absent feed is waiting");
+t("waiting-text", justAfterMidnight.every(r => r.text.indexOf("not run") === -1), "a waiting row does not say not run");
+t("rollup-waiting", getFeedRollup(justAfterMidnight, true).state === "waiting", "a day with only waiting feeds rolls up waiting");
+t("waiting-last-minute", buildFeedRows(null, 119 / 60).every(r => r.state === "waiting"), "01:59 is still waiting");
+const windowOver = buildFeedRows(null, 2);
+t("waiting-ends", windowOver.every(r => r.state === "missing" && r.text === "not run — 2h into the NY day"), "02:00 warns not run");
+t("rollup-waiting-ends", getFeedRollup(windowOver, true).state === "pending", "02:00 rolls up pending");
+t("waiting-unknown-time", buildFeedRows(null, NaN).every(r => r.state === "missing"), "an unknown time of day warns");
+const early = Object.fromEntries(buildFeedRows(day, 1).map(r => [r.name, r.state]));
+t("waiting-keeps-reports", early["shareprices"] === "complete" && early["commodities"] === "no-change" && early["insiders"] === "failed" && early["sentiment-topics"] === "waiting", "a feed that has reported keeps its own state");
+t("rollup-early-failure", getFeedRollup(buildFeedRows(day, 1), true).state === "failed", "an early failure still rolls up failed");
+t("rollup-weekend-waiting", getFeedRollup(justAfterMidnight, false).state === "no-trading-day", "a weekend is not waiting");
+// The clock that feeds it, in EST and in EDT.
+t("ny-hours-est", Math.abs(nyHoursIntoDay(new Date("2027-01-01T05:10:00Z")) - 10 / 60) < 1e-9, "05:10Z is 00:10 in New York in winter");
+t("ny-hours-edt", Math.abs(nyHoursIntoDay(new Date("2026-08-20T05:59:00Z")) - 119 / 60) < 1e-9, "05:59Z is 01:59 in New York in summer");
+
 // Log-viewer URL shared with the repo failure links.
 t("log-url", buildLogViewerUrl("logs/Insiders/a b.log") === "./log-viewer.html?file=./logs/Insiders/a%20b.log", "segments are encoded");
 t("log-url-empty", buildLogViewerUrl("") === "", "empty path yields no link");
@@ -139,6 +159,87 @@ if grep -A40 'const rowsHtml = rows.map' "$DASHBOARD" \
     fail_test "a feed row field is interpolated without escapeHtml"
 else
     pass_test "feed row fields are escaped"
+fi
+echo ""
+
+echo "Test 3: what the card draws as the New York day goes on..."
+# Loads the whole of dashboard.js and runs the real fetchFeedCompletion at a
+# fixed time, so the assertions are about what a viewer sees: the words on each
+# badge and its colour (bg-secondary grey, bg-warning orange, bg-success green).
+OUTPUT=$("$RUN_JS" - "$DASHBOARD" <<'RENDER_EOF'
+const source = await runner.readText(runner.args[0]);
+const element = () => ({
+    innerHTML: '', textContent: '', className: '', style: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], appendChild() {}
+});
+
+// Draw the card at `nowIso`, with `feeds` published for that day (null: no file).
+async function drawCard(nowIso, feeds) {
+    const now = Date.parse(nowIso);
+    class FixedDate extends Date {
+        constructor(...args) { if (args.length) super(...args); else super(now); }
+        static now() { return now; }
+    }
+    const elements = {};
+    const byId = (id) => (elements[id] = elements[id] || element());
+    const documentStub = {
+        title: '', body: element(), addEventListener() {}, getElementById: byId,
+        querySelector: () => element(), querySelectorAll: () => [], createElement: element
+    };
+    const fetchStub = async (url) => {
+        const day = /feeds\/(\d{8})\.json/.exec(String(url));
+        return day && feeds
+            ? { ok: true, status: 200, json: async () => ({ ny_date: day[1], feeds }) }
+            : { ok: false, status: 404, json: async () => null };
+    };
+    const load = new Function(
+        'document', 'window', 'fetch', 'Date', 'setInterval', 'setTimeout', 'console', 'navigator',
+        'GRQHostStatus', `${source}\nreturn fetchFeedCompletion;`
+    );
+    const fetchFeedCompletion = load(
+        documentStub, { addEventListener() {}, location: { href: '' } }, fetchStub, FixedDate,
+        () => 0, () => 0, { log() {}, warn() {}, error() {} }, { onLine: true }, {}
+    );
+    await fetchFeedCompletion(now, true);
+    const colour = (classes) => ['bg-secondary', 'bg-warning', 'bg-success', 'bg-danger']
+        .filter((name) => classes.split(/\s+/).includes(name)).join('+');
+    const rows = {};
+    for (const item of byId('feedCompletionList').innerHTML.split('repo-health-item').slice(1)) {
+        const slug = /repo-slug">([^<]*)</.exec(item)[1];
+        const badge = /<span class="([^"]*)">([^<]*)</.exec(item);
+        rows[slug] = `${badge[2]} ${colour(badge[1])}`;
+    }
+    const rollup = byId('feedRollupBadge');
+    return { card: `${rollup.textContent} ${colour(rollup.className)}`, rows };
+}
+
+function same(name, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    console.log(`TEST_RESULT:${name}:${ok ? 'PASS' : 'FAIL'}:${ok ? JSON.stringify(want) : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`);
+}
+const all = (text) => Object.fromEntries(
+    ['shareprices', 'commodities', 'insiders', 'sentiment-tickers', 'sentiment-topics'].map((f) => [f, text]));
+
+// Friday 1 January 2027. New York is at UTC-5.
+same('draw-0010-nothing-in', await drawCard('2027-01-01T05:10:00Z', null),
+    { card: 'Waiting for feeds bg-secondary', rows: all('Waiting bg-secondary') });
+same('draw-0210-nothing-in', await drawCard('2027-01-01T07:10:00Z', null),
+    { card: 'Feeds pending bg-warning', rows: all('Not run bg-warning') });
+const ts = Date.parse('2027-01-01T05:20:00Z') / 1000;
+const partDay = { shareprices: { status: 'complete', ts, host: 'H' }, commodities: { status: 'no-change', ts, host: 'H' } };
+const partRows = { ...all('Waiting bg-secondary'), shareprices: 'Complete bg-success', commodities: 'No change bg-success' };
+same('draw-0030-part-reported', await drawCard('2027-01-01T05:30:00Z', partDay),
+    { card: 'Waiting for feeds bg-secondary', rows: partRows });
+same('draw-0030-one-failed', await drawCard('2027-01-01T05:30:00Z', { ...partDay, insiders: { status: 'failed', ts, host: 'H', exit_code: 1 } }),
+    { card: 'Feed failures bg-danger', rows: { ...partRows, insiders: 'Failed bg-danger' } });
+RENDER_EOF
+) || true
+if [ "$(echo "$OUTPUT" | grep -c '^TEST_RESULT:.*:PASS:')" -eq 4 ] && check_output "$OUTPUT"; then
+    pass_test "the card draws waiting in grey, then warns in orange"
+else
+    fail_test "the card does not draw the feed states as expected"
+    echo "$OUTPUT"
 fi
 echo ""
 
